@@ -6,8 +6,8 @@ import { LooseItemSchema, itemBBox, itemLabel, moleculeAtomsForDisplay, offPageW
 import { compileTypst, downloadPdf, savePdf } from "./pdf.js";
 import { pdfTextPage, describePdfText } from "./pdf-text.js";
 import { TYPST_COMPATIBILITY, TYPST_IMPORTS } from "./typst-packages.js";
-import { clampRegion, renderPage, type Region } from "./render.js";
-import { PAGE_H, PAGE_W, type Notebook, type Page, type Store } from "./store.js";
+import { clampRegion, clampRoughRegion, renderPage, renderRoughDoubt, type Region } from "./render.js";
+import { PAGE_H, PAGE_W, ROUGH_H, ROUGH_W, type Notebook, type Page, type Store } from "./store.js";
 import { parsePageRegion } from "./regions.js";
 import { logMistake } from "./study.js";
 import { registerImageTools } from "./images.js";
@@ -23,7 +23,7 @@ Workflow: call get_current_page first (it shows what the user has open, with a l
 When checking work or reading small handwriting, zoom into each region (the zoom parameter) before judging it; the full-page image is too small to read every symbol.
 After reading maths from the image, save it with set_transcript so future page descriptions and search can use your reading, e.g. {region:{x:100,y:200,w:400,h:80},text:"2πrh + 4πr²",latex:"2\\\\pi r h + 4\\\\pi r^2"}. Vision is unreliable for maths; zoom in on low-confidence lines and compare alternatives. Recheck stale transcripts against the image and save the same rectangle again to replace them. Transcripts survive snapshots; any page stroke-count change marks them stale (changes elsewhere can flag them, and equal-count edits cannot be detected). Uploads without stroke counts also mark them stale.
 search_notes searches Vision candidates and Claude transcripts using maths-aware spellings, e.g. query:"4pir^2" also finds "4πr²". Results identify source and stale transcript readings.
-When the user says to check their doubts, inspect the open doubts listed on the page, zoom into each marked region, explain it, and resolve_doubt only after addressing it.
+When the user says to check their doubts, inspect the open doubts listed on the page: zoom into main-page doubts with view_page, and inspect attached rough-sheet doubts with view_rough_doubt (using zoom in ${ROUGH_W} x ${ROUGH_H} rough coordinates). Place hints or annotations on the main page (${PAGE_W} x ${PAGE_H} coordinates; never try to draw onto a rough sheet), and call resolve_doubt only after addressing each doubt.
 Use those coordinates to aim. Prefer simple shapes: an ellipse with padding around a mistake, an arrow pointing at it, short text next to it.
 Write equations and corrected working with "math" items (LaTeX), one line per item; use "text" items for words. A single line of math is about 0.55 x size tall. Math x,y positions the true ink top-left (or the chosen anchor), including tall fractions; e.g. {type:"math",latex:"x^2",x:300,y:500,anchor:"center"} centers its ink at (300,500).
 Text supports Unicode symbols with font fallbacks, Unicode sub/superscripts and inline scripts such as H_2O, OH^- and x^{2}. If a text character is unsupported the draw fails clearly; use math for that symbol.
@@ -89,10 +89,28 @@ export function buildMcpServer(store: Store) {
     ];
     lines.push(...paperRegions(page.background));
     if (page.paperSnapshotStale) lines.push("Paper changed: the last ink snapshot still contains the previous paper until the iPad syncs. User ink is preserved.");
-    const doubts = page.doubts.filter((d) => !d.resolvedAt);
-    if (doubts.length) {
+    const openDoubts = page.doubts.filter((d) => !d.resolvedAt);
+    const pageDoubts = openDoubts.filter((d) => !d.rough);
+    if (pageDoubts.length) {
       lines.push("Open doubts: zoom into each marked region with view_page before explaining or resolving it (x, y, w, h):");
-      for (const d of doubts) lines.push(`- ${d.id}: [${d.region.x}, ${d.region.y}, ${d.region.w}, ${d.region.h}]`);
+      for (const d of pageDoubts) lines.push(`- ${d.id}: [${d.region.x}, ${d.region.y}, ${d.region.w}, ${d.region.h}]`);
+    }
+    const roughDoubts = openDoubts.filter((d) => d.rough);
+    if (roughDoubts.length) {
+      lines.push(`Open rough doubts (${ROUGH_W} x ${ROUGH_H} rough sheet coordinates; zoom into each with view_rough_doubt before placing hints/annotations on this main page and calling resolve_doubt):`);
+      for (const d of roughDoubts) {
+        const r = d.rough!;
+        const c = r.region;
+        lines.push(`- ${d.id} (rough sheet ${r.sheetNumber}, crop [${Math.round(c.x)}, ${Math.round(c.y)}, ${Math.round(c.w)}, ${Math.round(c.h)}]):`);
+        if (r.textBoxes.length) {
+          for (const b of r.textBoxes) {
+            const alts = b.alts?.filter(alt => alt !== b.text);
+            lines.push(`  * [${Math.round(b.x)}, ${Math.round(b.y)}, ${Math.round(b.w)}, ${Math.round(b.h)}] ${b.text}${b.confidence !== undefined && b.confidence < 0.7 ? " (low confidence, zoom in)" : ""}${alts?.length ? ` (alternatives: ${alts.join(" | ")})` : ""}`);
+          }
+        } else {
+          lines.push("  * (no recognized handwriting; inspect image with view_rough_doubt)");
+        }
+      }
     }
     lines.push(syncStatus(page));
     if (page.pdf) {
@@ -372,11 +390,64 @@ export function buildMcpServer(store: Store) {
   const background = backgroundSchema.optional();
   const paper = paperSchema.optional();
 
+  const roughZoom = z
+    .object({ x: z.number(), y: z.number(), w: z.number(), h: z.number() })
+    .optional()
+    .describe(`Zoom into this rectangle (${ROUGH_W} x ${ROUGH_H} rough sheet coordinates) at high resolution to read small handwriting or check working line by line, e.g. {x:0,y:200,w:500,h:300}`);
+
+  server.registerTool(
+    "view_rough_doubt",
+    {
+      title: "Look at a rough sheet doubt",
+      description: `Inspect the rough sheet snapshot attached to a page doubt (${ROUGH_W} x ${ROUGH_H} rough sheet coordinates), optionally zoomed into a rectangle. Use this before placing hints or explanations on the main page and calling resolve_doubt.`,
+      inputSchema: {
+        id: z.string().min(1).optional().describe("Doubt id from Open rough doubts on the page (same id passed to resolve_doubt)"),
+        doubt_id: z.string().min(1).optional().describe("Alias for id"),
+        grid: z.boolean().optional().describe(`Overlay a labelled ${ROUGH_W} x ${ROUGH_H} coordinate grid, default true`),
+        zoom: roughZoom,
+      },
+      annotations: { readOnlyHint: true },
+    },
+    async ({ id, doubt_id, grid, zoom }) => {
+      const targetId = id ?? doubt_id ?? resolvePage()?.page.doubts.find((d) => d.rough && !d.resolvedAt)?.id;
+      if (!targetId) return fail("Provide a rough doubt id (none is open on the current page).");
+      const found = store.findDoubt(targetId);
+      if (!found) return fail("Doubt not found.");
+      const { notebook, page, index, doubt } = found;
+      if (!doubt.rough) {
+        return fail(`Doubt ${doubt.id} is on main page ${index + 1} (page id ${page.id}), not a rough sheet. Use view_page with zoom instead.`);
+      }
+      const region = zoom && clampRoughRegion(zoom);
+      const png = await renderRoughDoubt(store, doubt, { grid: grid ?? true, region });
+      const c = doubt.rough.region;
+      const overlaps = (b: Region) => !region || (b.x < region.x + region.w && b.x + b.w > region.x && b.y < region.y + region.h && b.y + b.h > region.y);
+      const boxes = doubt.rough.textBoxes.filter(overlaps);
+      const lines = [
+        `Rough doubt ${doubt.id} on page ${index + 1} of "${notebook.title}" (main page id ${page.id}), rough sheet ${doubt.rough.sheetNumber}${doubt.resolvedAt ? ` (resolved ${doubt.resolvedAt})` : " (open)"}.`,
+        `Rough sheet coordinates: x 0..${ROUGH_W}, y 0..${ROUGH_H}. Shared crop region: [${Math.round(c.x)}, ${Math.round(c.y)}, ${Math.round(c.w)}, ${Math.round(c.h)}].`,
+        `Place hints or annotations on main page ${page.id} (${PAGE_W} x ${PAGE_H} coordinates) with draw_on_page, then call resolve_doubt with id "${doubt.id}".`,
+      ];
+      if (boxes.length) {
+        lines.push("Recognized rough handwriting (x, y, w, h in rough sheet units):");
+        for (const b of boxes) {
+          const alts = b.alts?.filter(alt => alt !== b.text);
+          lines.push(`- [${Math.round(b.x)}, ${Math.round(b.y)}, ${Math.round(b.w)}, ${Math.round(b.h)}] ${b.text}${b.confidence !== undefined && b.confidence < 0.7 ? " (low confidence, zoom in)" : ""}${alts?.length ? ` (alternatives: ${alts.join(" | ")})` : ""}`);
+        }
+      } else {
+        lines.push("No recognized handwriting in this region; read directly from the image.");
+      }
+      if (region) {
+        lines.push(`Zoomed into x ${region.x}..${region.x + region.w}, y ${region.y}..${region.y + region.h}; grid labels are rough sheet coordinates.`);
+      }
+      return { content: [{ type: "text", text: lines.join("\n") }, { type: "image", data: png.toString("base64"), mimeType: "image/png" }] };
+    },
+  );
+
   server.registerTool(
     "resolve_doubt",
     {
       title: "Resolve a marked doubt",
-      description: "Mark a doubt as resolved after zooming into its region and explaining it to the user.",
+      description: "Mark a page or rough-sheet doubt as resolved after zooming into it (with view_page or view_rough_doubt) and explaining it to the user.",
       inputSchema: { id: z.string().min(1) },
     },
     async ({ id }) => {

@@ -178,8 +178,17 @@ final class NotebookCanvasController: UIViewController, PKCanvasViewDelegate, PK
     var onToolPickerVisibilityChange: ((Bool) -> Void)?
     var onPullToAdd: (() -> Void)?
     var onDoubtRegion: ((String, PageRegion) -> Void)?
+    var onDoubtsChange: ((String, [Doubt]) -> Void)?
     var onHintError: ((String) -> Void)?
     var onSelectionError: (() -> Void)?
+
+    /// True while RoughDrawer's crop selection overlay is active, hiding the PencilKit tool picker.
+    var externalSelectionActive = false {
+        didSet {
+            guard oldValue != externalSelectionActive else { return }
+            applyToolPickerVisibility()
+        }
+    }
 
     private static let footerInset: CGFloat = 140
     private static let pullDistance: CGFloat = 70
@@ -284,10 +293,11 @@ final class NotebookCanvasController: UIViewController, PKCanvasViewDelegate, PK
     }
 
     private func applyToolPickerVisibility() {
-        let visible = wantsToolPicker && selectionOverlay == nil
+        let selecting = selectionOverlay != nil || externalSelectionActive
+        let visible = wantsToolPicker && !selecting
         let target: PKCanvasView = roughCanvas ?? canvas
         toolPicker.setVisible(visible, forFirstResponder: target)
-        if selectionOverlay == nil { target.becomeFirstResponder() }
+        if !selecting { target.becomeFirstResponder() }
         onToolPickerVisibilityChange?(toolPicker.isVisible)
     }
 
@@ -596,6 +606,7 @@ final class NotebookCanvasController: UIViewController, PKCanvasViewDelegate, PK
             }
             updateHintButtons()
             restoreBackups()
+            if let page = currentPage { onDoubtsChange?(page.id, page.doubts ?? []) }
             return
         }
 
@@ -648,6 +659,7 @@ final class NotebookCanvasController: UIViewController, PKCanvasViewDelegate, PK
         // Newly duplicated/moved pages can have a server backup too.
         restoreBackups()
         footer.text = "Pull up to add a page"
+        if let page = currentPage { onDoubtsChange?(page.id, page.doubts ?? []) }
     }
 
     func knowsPage(_ pageId: String) -> Bool {
@@ -680,6 +692,7 @@ final class NotebookCanvasController: UIViewController, PKCanvasViewDelegate, PK
             guard let i = self.pages.firstIndex(where: { $0.id == pageId }) else { return }
             self.pages[i].doubts = doubts
             self.onScreen[pageId]?.claude.update(items: self.pages[i].claudeLayer, dark: self.pages[i].usesDarkInkPalette(appDark: self.dark), doubts: doubts)
+            self.onDoubtsChange?(pageId, doubts)
         }
     }
 
@@ -693,6 +706,7 @@ final class NotebookCanvasController: UIViewController, PKCanvasViewDelegate, PK
             deferredNotebook?.pages[deferredIndex].doubts = doubts
         }
         onScreen[doubt.pageId]?.claude.update(items: pages[index].claudeLayer, dark: pages[index].usesDarkInkPalette(appDark: dark), doubts: doubts)
+        onDoubtsChange?(doubt.pageId, doubts)
     }
 
     /// Selection points live in screen coordinates. Convert through the scroll view so zoom and offsets

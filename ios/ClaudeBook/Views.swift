@@ -159,6 +159,8 @@ struct NotebookEditor: View {
     @State private var pageCreationTask: Task<Void, Never>?
     @State private var testHooksDone = false
     @State private var askingClaude = false
+    @State private var askingRough = false
+    @State private var currentPageDoubts: [Doubt] = []
     @State private var notice: String?
     @State private var initialJumpDone = false
     @State private var loadError: String?
@@ -198,20 +200,36 @@ struct NotebookEditor: View {
             }
             .overlay(alignment: .trailing) {
                 // Rough work for the page in the middle of the screen, docked at the right edge.
-                if let notebook, !notebook.pages.isEmpty, !askingClaude {
-                    RoughDrawer(model: rough, controller: controller, pageNumber: index + 1)
+                if let notebook, !notebook.pages.isEmpty {
+                    RoughDrawer(
+                        model: rough,
+                        controller: controller,
+                        pageNumber: index + 1,
+                        doubts: currentPageDoubts,
+                        isSelecting: $askingRough,
+                        markingDoubt: markingDoubt,
+                        onSelectRegion: { sheetNumber, region in
+                            submitRoughDoubt(sheetNumber: sheetNumber, region: region)
+                        },
+                        onSelectionError: {
+                            notice = "Drag a larger rectangle inside this rough sheet, or tap Full sheet."
+                        }
+                    )
                 }
             }
             .overlay(alignment: .top) {
-                if askingClaude || notice != nil {
+                if askingClaude || askingRough || notice != nil {
                     HStack(spacing: 12) {
-                        ClawdView(mood: askingClaude ? .thinking : .idle, size: 30)
-                        Text(askingClaude ? (notice ?? "Drag around a question on one page") : (notice ?? ""))
+                        ClawdView(mood: (askingClaude || askingRough) ? .thinking : .idle, size: 30)
+                        Text(bannerMessage)
                             .font(.subheadline.weight(.medium))
                             .foregroundStyle(Theme.ink)
                         Spacer(minLength: 6)
                         Button("Dismiss") {
-                            askingClaude = false; notice = nil; controller.cancelDoubtSelection()
+                            askingClaude = false
+                            askingRough = false
+                            notice = nil
+                            controller.cancelDoubtSelection()
                         }
                         .font(.subheadline.weight(.semibold))
                     }
@@ -222,7 +240,7 @@ struct NotebookEditor: View {
                 }
             }
             .overlay(alignment: .topTrailing) {
-                if let page = claudeWriting, !askingClaude, notice == nil {
+                if let page = claudeWriting, !askingClaude, !askingRough, notice == nil {
                     HStack(spacing: 10) {
                         ClawdView(mood: .walking, size: 30)
                         Text("Claude is writing on page \(page)")
@@ -240,6 +258,7 @@ struct NotebookEditor: View {
                 }
             }
             .animation(Theme.Motion.pop, value: askingClaude)
+            .animation(Theme.Motion.pop, value: askingRough)
             .animation(Theme.Motion.pop, value: notice)
             .animation(Theme.Motion.pop, value: claudeWriting)
             .navigationTitle(notebook.map { $0.pages.isEmpty ? $0.title : "\($0.title) · \(index + 1)/\($0.pages.count)" } ?? "")
@@ -258,7 +277,7 @@ struct NotebookEditor: View {
                         Image(systemName: "pencil.and.scribble")
                             .symbolVariant(rough.isOpen ? .fill : .none)
                     }
-                    .disabled(notebook?.pages.isEmpty != false || askingClaude)
+                    .disabled(notebook?.pages.isEmpty != false || markingDoubt)
                     .accessibilityLabel(rough.isOpen ? "Hide rough work" : "Rough work for this page")
                     .accessibilityIdentifier("editor.rough")
                 }
@@ -266,7 +285,7 @@ struct NotebookEditor: View {
                     Button { controller.toggleToolPicker() } label: {
                         Image(systemName: toolPickerVisible ? "pencil.tip.crop.circle.fill" : "pencil.tip.crop.circle")
                     }
-                    .disabled(notebook?.pages.isEmpty != false || askingClaude)
+                    .disabled(notebook?.pages.isEmpty != false || askingClaude || askingRough)
                     .accessibilityLabel(toolPickerVisible ? "Hide PencilKit tools" : "Show PencilKit tools")
                     .accessibilityIdentifier("editor.pencilTools")
                     if let notebook, notebook.isScratch {
@@ -289,8 +308,12 @@ struct NotebookEditor: View {
                     Button {
                         askingClaude.toggle()
                         notice = nil
-                        if askingClaude { rough.isOpen = false }
-                        if askingClaude { controller.beginDoubtSelection() } else { controller.cancelDoubtSelection() }
+                        if askingClaude {
+                            askingRough = false
+                            controller.beginDoubtSelection()
+                        } else {
+                            controller.cancelDoubtSelection()
+                        }
                     } label: {
                         // Toolbars drop a Label's title; spell it out so the main Claude action reads as one.
                         HStack(spacing: 6) {
@@ -355,6 +378,16 @@ struct NotebookEditor: View {
             .onChange(of: showClaude) { _, v in controller.showClaude = v }
             .onChange(of: pencilOnly) { _, v in controller.pencilOnly = v }
             .onChange(of: snapShapes) { _, v in controller.snapShapes = v }
+            .onChange(of: askingRough) { _, selecting in
+                controller.externalSelectionActive = selecting
+                if selecting {
+                    notice = nil
+                    if askingClaude {
+                        askingClaude = false
+                        controller.cancelDoubtSelection()
+                    }
+                }
+            }
             .onChange(of: scenePhase) { _, phase in
                 controller.setViewReportingEnabled(phase == .active)
                 if phase != .active { controller.flush(); rough.flush() }
@@ -371,7 +404,14 @@ struct NotebookEditor: View {
                 controller.onSyncState = { s in sync = s }
                 controller.onPageChange = { i in
                     index = i
+                    askingRough = false
                     rough.show(pageId: controller.currentPage?.id)
+                    currentPageDoubts = controller.currentPage?.doubts ?? []
+                }
+                controller.onDoubtsChange = { pageId, doubts in
+                    if pageId == controller.currentPage?.id {
+                        currentPageDoubts = doubts
+                    }
                 }
                 controller.onPullToAdd = { Task { await addPage(after: controller.pages.count - 1) } }
                 controller.onDoubtRegion = { pageId, region in
@@ -449,10 +489,46 @@ struct NotebookEditor: View {
                 controller.setViewReportingEnabled(false)
                 controller.onToolPickerVisibilityChange = nil
                 controller.flush(); controller.cancelDoubtSelection()
+                askingRough = false
+                controller.externalSelectionActive = false
                 rough.isOpen = false; rough.flush()
                 library.prepareNotebookDeletion = nil
                 library.resumeNotebookUploads = nil
             }
+    }
+
+    private var bannerMessage: String {
+        if let notice { return notice }
+        if askingRough { return "Drag around part of Rough sheet \(rough.selected + 1), or tap Full sheet" }
+        if askingClaude { return "Drag around a question on one page" }
+        return ""
+    }
+
+    private func submitRoughDoubt(sheetNumber: Int, region: PageRegion) {
+        guard let pageId = controller.currentPage?.id else { return }
+        askingRough = false
+        rough.flush()
+        let drawing = rough.drawing(forSheet: sheetNumber)
+        let isFull = region.x <= 0 && region.y <= 0
+            && region.w >= Double(RoughGeometry.width) && region.h >= Double(RoughGeometry.height)
+        let clip: CGRect? = isFull ? nil : CGRect(x: region.x, y: region.y, width: region.w, height: region.h)
+        notice = "Saving question…"
+        markingDoubt = true
+        Task {
+            defer { markingDoubt = false }
+            do {
+                guard let api = API.current else { return }
+                let png = PageSnapshot.roughPng(drawing: drawing, clip: clip)
+                let textBoxes = await PageSnapshot.recognizeText(drawing: drawing, size: RoughGeometry.size, clip: clip)
+                let upload = API.RoughSnapshotUpload(png: png, sheetNumber: sheetNumber, region: region, textBoxes: textBoxes)
+                let doubt = try await api.markDoubt(pageId: pageId, region: region, rough: upload)
+                controller.addDoubt(doubt)
+                notice = "Question marked from Rough sheet \(sheetNumber). In Claude, say “check my doubts.”"
+                UIAccessibility.post(notification: .announcement, argument: notice)
+            } catch {
+                notice = "Couldn’t mark this question: \(error.localizedDescription)"
+            }
+        }
     }
 
     private var syncIcon: String {
@@ -524,6 +600,7 @@ struct NotebookEditor: View {
         controller.setNotebook(updated)
         index = controller.currentIndex
         rough.show(pageId: controller.currentPage?.id)
+        currentPageDoubts = controller.currentPage?.doubts ?? []
         // Once open, the controller keeps whatever is on screen in place when pages come or go.
         // Snapping to the top of the current page here is what made the view jump after adding a page.
         if opening, !updated.pages.isEmpty {
