@@ -300,7 +300,7 @@ enum PageSnapshot {
             }
         }
         guard let cg = image?.cgImage else { return [] }
-        let width = size.width, height = size.height
+        let width = Double(size.width), height = Double(size.height)
         return await Task.detached(priority: .userInitiated) {
             let request = VNRecognizeTextRequest()
             request.recognitionLevel = .accurate
@@ -313,10 +313,10 @@ enum PageSnapshot {
                 // Vision boxes are normalized with the origin at the bottom left.
                 let b = o.boundingBox
                 return TextBox(text: best.string,
-                               x: b.minX * width,
-                               y: (1 - b.maxY) * height,
-                               w: b.width * width,
-                               h: b.height * height,
+                               x: Double(b.minX) * width,
+                               y: Double(1 - b.maxY) * height,
+                               w: Double(b.width) * width,
+                               h: Double(b.height) * height,
                                alts: candidates.map { $0.string },
                                confidence: Double(best.confidence))
             }

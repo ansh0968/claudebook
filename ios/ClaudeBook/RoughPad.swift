@@ -155,13 +155,21 @@ struct RoughDrawer: View {
         openRoughDoubts.filter { $0.rough?.sheetNumber == activeSheetNumber }
     }
 
+    private func drawerWidth(for containerWidth: CGFloat) -> CGFloat {
+        let lowerBound: CGFloat = containerWidth - 20 < 430 ? containerWidth - 20 : 430
+        let preferred: CGFloat = containerWidth * 0.44
+        let clampedLow: CGFloat = preferred > lowerBound ? preferred : lowerBound
+        return clampedLow < 500 ? clampedLow : 500
+    }
+
     var body: some View {
         GeometryReader { geo in
-            let width = min(max(geo.size.width * 0.44, min(430, geo.size.width - 20)), 500)
+            let width = drawerWidth(for: geo.size.width)
+            let panelHeight: CGFloat = max(320, geo.size.height - 24)
             ZStack(alignment: .trailing) {
                 if model.isOpen {
                     panel(width: width)
-                        .frame(height: max(320, geo.size.height - 24))
+                        .frame(height: panelHeight)
                         .offset(x: drag)
                         .padding(.trailing, 10)
                         .transition(.move(edge: .trailing).combined(with: .opacity))
@@ -216,6 +224,22 @@ struct RoughDrawer: View {
             }
     }
 
+    @ViewBuilder
+    private var statusBanner: some View {
+        if isSelecting {
+            selectionBanner
+        } else if let latest = activeSheetDoubts.last ?? openRoughDoubts.last, let sheet = latest.rough?.sheetNumber {
+            markedBanner(sheetNumber: sheet)
+        }
+    }
+
+    private var canvasBorder: some View {
+        let strokeColor: Color = isSelecting ? Theme.orange : Theme.hairline
+        let strokeWidth: CGFloat = isSelecting ? 1.5 : 1
+        return RoundedRectangle(cornerRadius: 14, style: .continuous)
+            .strokeBorder(strokeColor, lineWidth: strokeWidth)
+    }
+
     private func panel(width: CGFloat) -> some View {
         HStack(spacing: 0) {
             // Grab here (or the title) and swipe right to tuck the drawer away.
@@ -226,11 +250,7 @@ struct RoughDrawer: View {
                 .accessibilityHidden(true)
             VStack(spacing: 8) {
                 header
-                if isSelecting {
-                    selectionBanner
-                } else if let latest = (activeSheetDoubts.last ?? openRoughDoubts.last), let sheet = latest.rough?.sheetNumber {
-                    markedBanner(sheetNumber: sheet)
-                }
+                statusBanner
                 RoughCanvas(
                     sheet: model.current,
                     sheetNumber: activeSheetNumber,
@@ -243,10 +263,7 @@ struct RoughDrawer: View {
                     onSelectionError: { onSelectionError?() }
                 )
                 .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 14, style: .continuous)
-                        .strokeBorder(isSelecting ? Theme.orange : Theme.hairline, lineWidth: isSelecting ? 1.5 : 1)
-                )
+                .overlay(canvasBorder)
             }
             .padding(.vertical, 12).padding(.trailing, 12)
         }
@@ -260,96 +277,130 @@ struct RoughDrawer: View {
 
     private var header: some View {
         HStack(spacing: 6) {
-            VStack(alignment: .leading, spacing: 1) {
-                Text("Rough work").font(Theme.title(.subheadline)).foregroundStyle(Theme.ink)
-                    .lineLimit(1).fixedSize()
-                Text("Page \(pageNumber)").font(Theme.rounded(.caption2, weight: .medium)).foregroundStyle(Theme.secondaryInk)
-                    .lineLimit(1).fixedSize()
-            }
-            .contentShape(Rectangle())
-            .gesture(closeDrag)
+            headerTitle
             Spacer(minLength: 2)
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 5) {
-                    ForEach(Array(model.sheets.enumerated()), id: \.element.id) { i, _ in
-                        let on = i == model.selected
-                        Button {
-                            if isSelecting { isSelecting = false }
-                            model.selected = i
-                        } label: {
-                            Text("\(i + 1)")
-                                .font(Theme.rounded(.footnote, weight: .semibold))
-                                .frame(minWidth: 28, minHeight: 28)
-                                .foregroundStyle(on ? Color.white : Theme.ink)
-                                .background(on ? Theme.orange : Theme.surfaceRaised, in: Capsule())
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel("Rough sheet \(i + 1)")
-                        .accessibilityAddTraits(on ? .isSelected : [])
-                        .accessibilityIdentifier("rough.sheet.\(i + 1)")
-                    }
-                    Button {
-                        if isSelecting { isSelecting = false }
-                        model.addSheet()
-                    } label: {
-                        Image(systemName: "plus").font(.footnote.weight(.bold))
-                            .frame(width: 28, height: 28)
-                            .foregroundStyle(Theme.accent)
-                            .background(Theme.accentSoft, in: Circle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Add a rough sheet")
-                    .accessibilityIdentifier("rough.add")
-                }
-            }
-            .fixedSize(horizontal: model.sheets.count <= 2, vertical: false)
-            Button {
-                model.flush()
-                isSelecting.toggle()
-            } label: {
-                HStack(spacing: 4) {
-                    Image(systemName: isSelecting ? "xmark" : "sparkle")
-                        .font(.caption.weight(.bold))
-                    Text(isSelecting ? "Cancel" : "Ask Claude")
-                        .font(Theme.rounded(.caption, weight: .semibold))
-                }
-                .padding(.horizontal, 10)
-                .frame(minHeight: 30)
-                .foregroundStyle(.white)
-                .background(isSelecting ? Theme.secondaryInk : Theme.orange, in: Capsule())
-            }
-            .buttonStyle(.plain)
-            .fixedSize()
-            .disabled(markingDoubt)
-            .accessibilityLabel(isSelecting ? "Cancel rough sheet selection" : "Ask Claude about Rough sheet \(activeSheetNumber)")
-            .accessibilityIdentifier("rough.askClaude")
-            Button {
-                if isSelecting { isSelecting = false }
-                // Blank sheets go without asking; ones with ink get a confirmation.
-                if model.current.isEmpty { model.deleteSelected() } else { confirmingDelete = true }
-            } label: {
-                Image(systemName: "trash").font(.footnote.weight(.semibold)).frame(width: 28, height: 28)
-            }
-            .foregroundStyle(Theme.danger)
-            .fixedSize()
-            .accessibilityLabel("Delete rough sheet \(activeSheetNumber)")
-            .accessibilityIdentifier("rough.delete")
-            .confirmationDialog("Delete rough sheet \(activeSheetNumber)?", isPresented: $confirmingDelete, titleVisibility: .visible) {
-                Button("Delete sheet", role: .destructive) { model.deleteSelected() }
-            } message: {
-                Text("This rough work will be gone for good.")
-            }
-            Button {
-                if isSelecting { isSelecting = false }
-                model.isOpen = false
-            } label: {
-                Image(systemName: "chevron.right.2").font(.footnote.weight(.bold)).frame(width: 28, height: 28)
-            }
-            .foregroundStyle(Theme.secondaryInk)
-            .fixedSize()
-            .accessibilityLabel("Hide rough work")
-            .accessibilityIdentifier("rough.close")
+            sheetTabs
+            askClaudeButton
+            deleteSheetButton
+            closeDrawerButton
         }
+    }
+
+    private var headerTitle: some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Text("Rough work").font(Theme.title(.subheadline)).foregroundStyle(Theme.ink)
+                .lineLimit(1).fixedSize()
+            Text("Page \(pageNumber)").font(Theme.rounded(.caption2, weight: .medium)).foregroundStyle(Theme.secondaryInk)
+                .lineLimit(1).fixedSize()
+        }
+        .contentShape(Rectangle())
+        .gesture(closeDrag)
+    }
+
+    private var sheetTabs: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 5) {
+                ForEach(Array(model.sheets.enumerated()), id: \.element.id) { i, _ in
+                    sheetTabButton(index: i)
+                }
+                addSheetButton
+            }
+        }
+        .fixedSize(horizontal: model.sheets.count <= 2, vertical: false)
+    }
+
+    private func sheetTabButton(index i: Int) -> some View {
+        let on = i == model.selected
+        let fg: Color = on ? Color.white : Theme.ink
+        let bg: Color = on ? Theme.orange : Theme.surfaceRaised
+        return Button {
+            if isSelecting { isSelecting = false }
+            model.selected = i
+        } label: {
+            Text("\(i + 1)")
+                .font(Theme.rounded(.footnote, weight: .semibold))
+                .frame(minWidth: 28, minHeight: 28)
+                .foregroundStyle(fg)
+                .background(bg, in: Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Rough sheet \(i + 1)")
+        .accessibilityAddTraits(on ? .isSelected : [])
+        .accessibilityIdentifier("rough.sheet.\(i + 1)")
+    }
+
+    private var addSheetButton: some View {
+        Button {
+            if isSelecting { isSelecting = false }
+            model.addSheet()
+        } label: {
+            Image(systemName: "plus").font(.footnote.weight(.bold))
+                .frame(width: 28, height: 28)
+                .foregroundStyle(Theme.accent)
+                .background(Theme.accentSoft, in: Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Add a rough sheet")
+        .accessibilityIdentifier("rough.add")
+    }
+
+    private var askClaudeButton: some View {
+        let iconName = isSelecting ? "xmark" : "sparkle"
+        let titleText = isSelecting ? "Cancel" : "Ask Claude"
+        let pillBg: Color = isSelecting ? Theme.secondaryInk : Theme.orange
+        let a11yLabel = isSelecting ? "Cancel rough sheet selection" : "Ask Claude about Rough sheet \(activeSheetNumber)"
+        return Button {
+            model.flush()
+            isSelecting.toggle()
+        } label: {
+            HStack(spacing: 4) {
+                Image(systemName: iconName)
+                    .font(.caption.weight(.bold))
+                Text(titleText)
+                    .font(Theme.rounded(.caption, weight: .semibold))
+            }
+            .padding(.horizontal, 10)
+            .frame(minHeight: 30)
+            .foregroundStyle(Color.white)
+            .background(pillBg, in: Capsule())
+        }
+        .buttonStyle(.plain)
+        .fixedSize()
+        .disabled(markingDoubt)
+        .accessibilityLabel(a11yLabel)
+        .accessibilityIdentifier("rough.askClaude")
+    }
+
+    private var deleteSheetButton: some View {
+        Button {
+            if isSelecting { isSelecting = false }
+            // Blank sheets go without asking; ones with ink get a confirmation.
+            if model.current.isEmpty { model.deleteSelected() } else { confirmingDelete = true }
+        } label: {
+            Image(systemName: "trash").font(.footnote.weight(.semibold)).frame(width: 28, height: 28)
+        }
+        .foregroundStyle(Theme.danger)
+        .fixedSize()
+        .accessibilityLabel("Delete rough sheet \(activeSheetNumber)")
+        .accessibilityIdentifier("rough.delete")
+        .confirmationDialog("Delete rough sheet \(activeSheetNumber)?", isPresented: $confirmingDelete, titleVisibility: .visible) {
+            Button("Delete sheet", role: .destructive) { model.deleteSelected() }
+        } message: {
+            Text("This rough work will be gone for good.")
+        }
+    }
+
+    private var closeDrawerButton: some View {
+        Button {
+            if isSelecting { isSelecting = false }
+            model.isOpen = false
+        } label: {
+            Image(systemName: "chevron.right.2").font(.footnote.weight(.bold)).frame(width: 28, height: 28)
+        }
+        .foregroundStyle(Theme.secondaryInk)
+        .fixedSize()
+        .accessibilityLabel("Hide rough work")
+        .accessibilityIdentifier("rough.close")
     }
 
     private var selectionBanner: some View {
@@ -630,7 +681,7 @@ final class RoughPaperView: UIView {
 
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
-    static func drawDots(in ctx: CGContext, size: CGSize, clip: CGRect? = nil, dotColor: UIColor) {
+    nonisolated static func drawDots(in ctx: CGContext, size: CGSize, clip: CGRect? = nil, dotColor: UIColor) {
         ctx.setFillColor(dotColor.cgColor)
         let step: CGFloat = 25, r: CGFloat = 1.6
         var y = step

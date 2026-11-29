@@ -170,98 +170,39 @@ struct NotebookEditor: View {
     @State private var claudeToastTask: Task<Void, Never>?
 
     var body: some View {
+        editorWithStateObservers
+            .task { await load() }
+            .onAppear(perform: handleAppear)
+            .task { await pollWhenDisconnected() }
+            .onReceive(NotificationCenter.default.publisher(for: .claudeOpenPage)) { note in
+                handleClaudeOpenPage(note)
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .pagesDeleted)) { note in
+                handlePagesDeleted(note)
+            }
+            .onDisappear(perform: handleDisappear)
+    }
+
+    private var canvasWithOverlays: some View {
         NotebookCanvas(controller: controller, dark: colorScheme == .dark, invertPDFs: invertPDFs)
             .ignoresSafeArea(edges: .bottom)
-            .overlay {
-                if let notebook, notebook.pages.isEmpty {
-                    CrabEmptyState(title: "No pages", message: "Add a page to start writing in this notebook.") {
-                        Button("Add a page") { Task { await addPage(after: -1) } }
-                            .buttonStyle(.borderedProminent)
-                            .accessibilityIdentifier("editor.emptyAdd")
-                    }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background(Theme.background)
-                } else if notebook == nil {
-                    if let loadError {
-                        ContentUnavailableView {
-                            Label("Couldn’t open notebook", systemImage: "wifi.exclamationmark")
-                        } description: { Text(loadError) } actions: {
-                            Button("Try again") { Task { await load() } }.buttonStyle(.borderedProminent)
-                        }
-                    } else {
-                        HStack(spacing: 12) {
-                            ClaudeSpinner(size: 22)
-                            Text("Opening notebook…").font(.subheadline.weight(.medium)).foregroundStyle(Theme.ink)
-                        }
-                        .padding(.horizontal, 20).padding(.vertical, 16)
-                        .themedCard(radius: 16)
-                    }
-                }
-            }
-            .overlay(alignment: .trailing) {
-                // Rough work for the page in the middle of the screen, docked at the right edge.
-                if let notebook, !notebook.pages.isEmpty {
-                    RoughDrawer(
-                        model: rough,
-                        controller: controller,
-                        pageNumber: index + 1,
-                        doubts: currentPageDoubts,
-                        isSelecting: $askingRough,
-                        markingDoubt: markingDoubt,
-                        onSelectRegion: { sheetNumber, region in
-                            submitRoughDoubt(sheetNumber: sheetNumber, region: region)
-                        },
-                        onSelectionError: {
-                            notice = "Drag a larger rectangle inside this rough sheet, or tap Full sheet."
-                        }
-                    )
-                }
-            }
-            .overlay(alignment: .top) {
-                if askingClaude || askingRough || notice != nil {
-                    HStack(spacing: 12) {
-                        ClawdView(mood: (askingClaude || askingRough) ? .thinking : .idle, size: 30)
-                        Text(bannerMessage)
-                            .font(.subheadline.weight(.medium))
-                            .foregroundStyle(Theme.ink)
-                        Spacer(minLength: 6)
-                        Button("Dismiss") {
-                            askingClaude = false
-                            askingRough = false
-                            notice = nil
-                            controller.cancelDoubtSelection()
-                        }
-                        .font(.subheadline.weight(.semibold))
-                    }
-                    .padding(.horizontal, 16).padding(.vertical, 12)
-                    .themedCard(radius: 16)
-                    .padding(.horizontal, 22).padding(.top, 10)
-                    .transition(.move(edge: .top).combined(with: .opacity))
-                }
-            }
-            .overlay(alignment: .topTrailing) {
-                if let page = claudeWriting, !askingClaude, !askingRough, notice == nil {
-                    HStack(spacing: 10) {
-                        ClawdView(mood: .walking, size: 30)
-                        Text("Claude is writing on page \(page)")
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(Theme.ink)
-                    }
-                    .padding(.leading, 12).padding(.trailing, 16).padding(.vertical, 9)
-                    .background(Theme.surface, in: Capsule())
-                    .overlay(Capsule().strokeBorder(Theme.orange.opacity(0.35), lineWidth: 1))
-                    .shadow(color: Theme.orange.opacity(0.18), radius: 12, y: 4)
-                    .padding(.trailing, 22).padding(.top, 10)
-                    .transition(.scale(scale: 0.6, anchor: .topTrailing).combined(with: .opacity))
-                    .accessibilityElement(children: .combine)
-                    .accessibilityIdentifier("editor.claudeWriting")
-                }
-            }
+            .overlay { emptyOrLoadingOverlay }
+            .overlay(alignment: .trailing) { roughDrawerOverlay }
+            .overlay(alignment: .top) { topBannerOverlay }
+            .overlay(alignment: .topTrailing) { claudeWritingOverlay }
+    }
+
+    private var animatedCanvas: some View {
+        canvasWithOverlays
             .animation(Theme.Motion.pop, value: askingClaude)
             .animation(Theme.Motion.pop, value: askingRough)
             .animation(Theme.Motion.pop, value: notice)
             .animation(Theme.Motion.pop, value: claudeWriting)
-            .navigationTitle(notebook.map { $0.pages.isEmpty ? $0.title : "\($0.title) · \(index + 1)/\($0.pages.count)" } ?? "")
+    }
+
+    private var editorChrome: some View {
+        animatedCanvas
+            .navigationTitle(editorTitle)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItemGroup(placement: .topBarLeading) {
@@ -289,212 +230,343 @@ struct NotebookEditor: View {
                     .accessibilityLabel(toolPickerVisible ? "Hide PencilKit tools" : "Show PencilKit tools")
                     .accessibilityIdentifier("editor.pencilTools")
                     if let notebook, notebook.isScratch {
-                        // Scratch pads delete themselves after a week; one tap files this one as a real notebook.
-                        Button { controller.flush(); library.ask(.keep(notebook)) } label: {
-                            // Toolbars drop a Label's title; spell it out so "Keep" can't be missed.
-                            HStack(spacing: 5) {
-                                Image(systemName: "tray.and.arrow.down")
-                                Text("Keep")
-                            }
-                            .font(.subheadline.weight(.semibold))
-                        }
-                        .buttonStyle(.bordered)
-                        .tint(Theme.accent)
-                        .accessibilityLabel("Keep this scratch pad, \(ExpiryBadge.text(notebook.expiryDate)) before it deletes itself")
-                        .accessibilityIdentifier("editor.keep")
+                        keepScratchButton(notebook)
                     }
                     Image(systemName: syncIcon).foregroundStyle(sync == "offline" ? .red : .secondary)
                         .accessibilityLabel(sync == "synced" ? "All changes saved" : "Sync status: \(sync)")
-                    Button {
-                        askingClaude.toggle()
-                        notice = nil
-                        if askingClaude {
-                            askingRough = false
-                            controller.beginDoubtSelection()
-                        } else {
-                            controller.cancelDoubtSelection()
-                        }
-                    } label: {
-                        // Toolbars drop a Label's title; spell it out so the main Claude action reads as one.
-                        HStack(spacing: 6) {
-                            Image(systemName: askingClaude ? "xmark" : "sparkle")
-                            Text(askingClaude ? "Cancel" : "Ask Claude")
-                        }
-                        .font(.subheadline.weight(.semibold))
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .buttonBorderShape(.capsule)
-                    .tint(askingClaude ? Theme.secondaryInk : Theme.orange)
-                    .disabled(notebook?.pages.isEmpty != false || markingDoubt)
-                    .accessibilityLabel(askingClaude ? "Cancel question selection" : "Ask Claude about part of this page")
-                    .accessibilityIdentifier("editor.askClaude")
-                    Menu {
-                        if let notebook {
-                            Section("Notebook") {
-                                Button { controller.flush(); library.ask(.renameNotebook(notebook)) } label: { Label("Rename notebook", systemImage: "pencil") }
-                                    .accessibilityIdentifier("editor.renameNotebook")
-                                Button(role: .destructive) { library.ask(.deleteNotebook(notebook)) } label: { Label("Delete notebook", systemImage: "trash") }
-                                    .accessibilityIdentifier("editor.deleteNotebook")
-                            }
-                        }
-                        Section {
-                            Toggle(isOn: $pencilOnly) { Label("Draw with Apple Pencil only", systemImage: "applepencil") }
-                            Toggle(isOn: $snapShapes) { Label("Hold to snap shapes", systemImage: "circle.square") }
-                                .accessibilityIdentifier("editor.snapShapes")
-                        }
-                        Section("Claude's ink") {
-                            Toggle(isOn: $showClaude) { Label("Show Claude's ink", systemImage: "eye") }
-                            Button { undoClaude(count: 1) } label: { Label("Undo Claude's last mark", systemImage: "arrow.uturn.backward") }
-                            Button(role: .destructive) { undoClaude(count: nil) } label: { Label("Clear Claude's ink on this page", systemImage: "trash") }
-                        }
-                        Button("Page type") { controller.flush(); showPaperPicker = true }.disabled(controller.currentPage == nil).accessibilityIdentifier("editor.pageType")
-                        AppearanceMenu.Options()
-                    } label: {
-                        Image(systemName: "ellipsis.circle")
-                    }
-                    .accessibilityLabel("Notebook options")
+                    askClaudeToolbarButton
+                    editorOptionsMenu
                 }
             }
-            .sheet(isPresented: $showPaperPicker) {
-                if let notebook, let page = controller.currentPage { PaperPicker(notebook: notebook, page: page) { await load() } }
-            }
-            .sheet(isPresented: $showPages) {
-                if let notebook {
-                    // Layer events update the controller directly; thumbnails should show those changes too.
-                    PageGrid(notebook: notebookWithCurrentPages(notebook), currentPageId: controller.currentPage?.id,
-                             beforeMutation: { discarding in
-                                 if discarding { await controller.pauseUploads() }
-                                 else { try await controller.flushAndWait() }
-                             }, onChanged: { updated in
-                                 applyNotebook(updated)
-                                 controller.flush()
-                                 Task { await library.load() }
-                             }, onFailure: { controller.flush() }) { pageId in
-                        showPages = false
-                        if let i = controller.pages.firstIndex(where: { $0.id == pageId }) { controller.scrollTo(page: i, animated: false) }
-                    }
-                }
-            }
+            .sheet(isPresented: $showPaperPicker) { paperPickerSheet }
+            .sheet(isPresented: $showPages) { pageGridSheet }
+    }
+
+    private var editorWithStateObservers: some View {
+        editorChrome
             .onChange(of: showClaude) { _, v in controller.showClaude = v }
             .onChange(of: pencilOnly) { _, v in controller.pencilOnly = v }
             .onChange(of: snapShapes) { _, v in controller.snapShapes = v }
-            .onChange(of: askingRough) { _, selecting in
-                controller.externalSelectionActive = selecting
-                if selecting {
-                    notice = nil
-                    if askingClaude {
-                        askingClaude = false
-                        controller.cancelDoubtSelection()
-                    }
-                }
-            }
+            .onChange(of: askingRough) { _, selecting in handleAskingRoughChanged(selecting) }
             .onChange(of: scenePhase) { _, phase in
                 controller.setViewReportingEnabled(phase == .active)
                 if phase != .active { controller.flush(); rough.flush() }
             }
-            .task { await load() }
-            .onAppear {
-                library.activeCanvas = controller
-                library.prepareNotebookDeletion = { id in if id == notebookId { await controller.pauseUploads() } }
-                library.resumeNotebookUploads = { id in if id == notebookId { controller.flush() } }
-                controller.snapShapes = snapShapes
-                controller.onToolPickerVisibilityChange = { visible in toolPickerVisible = visible }
-                toolPickerVisible = controller.toolPicker.isVisible
-                controller.setViewReportingEnabled(scenePhase == .active)
-                controller.onSyncState = { s in sync = s }
-                controller.onPageChange = { i in
-                    index = i
-                    askingRough = false
-                    rough.show(pageId: controller.currentPage?.id)
-                    currentPageDoubts = controller.currentPage?.doubts ?? []
+    }
+
+    private var editorTitle: String {
+        guard let notebook else { return "" }
+        return notebook.pages.isEmpty ? notebook.title : "\(notebook.title) · \(index + 1)/\(notebook.pages.count)"
+    }
+
+    @ViewBuilder
+    private var emptyOrLoadingOverlay: some View {
+        if let notebook, notebook.pages.isEmpty {
+            CrabEmptyState(title: "No pages", message: "Add a page to start writing in this notebook.") {
+                Button("Add a page") { Task { await addPage(after: -1) } }
+                    .buttonStyle(.borderedProminent)
+                    .accessibilityIdentifier("editor.emptyAdd")
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Theme.background)
+        } else if notebook == nil {
+            if let loadError {
+                ContentUnavailableView {
+                    Label("Couldn’t open notebook", systemImage: "wifi.exclamationmark")
+                } description: { Text(loadError) } actions: {
+                    Button("Try again") { Task { await load() } }.buttonStyle(.borderedProminent)
                 }
-                controller.onDoubtsChange = { pageId, doubts in
-                    if pageId == controller.currentPage?.id {
-                        currentPageDoubts = doubts
-                    }
+            } else {
+                HStack(spacing: 12) {
+                    ClaudeSpinner(size: 22)
+                    Text("Opening notebook…").font(.subheadline.weight(.medium)).foregroundStyle(Theme.ink)
                 }
-                controller.onPullToAdd = { Task { await addPage(after: controller.pages.count - 1) } }
-                controller.onDoubtRegion = { pageId, region in
+                .padding(.horizontal, 20).padding(.vertical, 16)
+                .themedCard(radius: 16)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var roughDrawerOverlay: some View {
+        // Rough work for the page in the middle of the screen, docked at the right edge.
+        if let notebook, !notebook.pages.isEmpty {
+            RoughDrawer(
+                model: rough,
+                controller: controller,
+                pageNumber: index + 1,
+                doubts: currentPageDoubts,
+                isSelecting: $askingRough,
+                markingDoubt: markingDoubt,
+                onSelectRegion: { sheetNumber, region in
+                    submitRoughDoubt(sheetNumber: sheetNumber, region: region)
+                },
+                onSelectionError: {
+                    notice = "Drag a larger rectangle inside this rough sheet, or tap Full sheet."
+                }
+            )
+        }
+    }
+
+    @ViewBuilder
+    private var topBannerOverlay: some View {
+        if askingClaude || askingRough || notice != nil {
+            let mood: ClawdView.Mood = (askingClaude || askingRough) ? .thinking : .idle
+            HStack(spacing: 12) {
+                ClawdView(mood: mood, size: 30)
+                Text(bannerMessage)
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(Theme.ink)
+                Spacer(minLength: 6)
+                Button("Dismiss") {
                     askingClaude = false
-                    notice = "Saving question…"
-                    markingDoubt = true
-                    Task {
-                        defer { markingDoubt = false }
-                        do {
-                            guard let api = API.current else { return }
-                            let doubt = try await api.markDoubt(pageId: pageId, region: region)
-                            controller.addDoubt(doubt)
-                            notice = "Question marked. In Claude, say “check my doubts.”"
-                            UIAccessibility.post(notification: .announcement, argument: notice)
-                        } catch {
-                            notice = "Couldn’t mark this question: \(error.localizedDescription)"
-                        }
-                    }
+                    askingRough = false
+                    notice = nil
+                    controller.cancelDoubtSelection()
                 }
-                controller.onSelectionError = { notice = "Drag a larger rectangle, starting inside one page." }
-                controller.onHintError = { message in notice = "Couldn’t reveal hint: \(message)" }
-                live.onEvent = { e in
-                    // (Re)connected: catch up on anything Claude did while we weren't listening.
-                    if e.type == "hello" {
-                        controller.reportView(immediate: true)
-                        Task { await load() }
-                        return
-                    }
-                    if let pageId = e.pageId, controller.knowsPage(pageId) {
-                        if e.type == "claudeLayer" {
-                            controller.reloadClaudeLayer(pageId: pageId)
-                            // Skip the toast for changes made from this iPad (opening a hint, undoing a mark).
-                            if Date().timeIntervalSince(controller.lastLocalLayerChange) > 3,
-                               let i = controller.pages.firstIndex(where: { $0.id == pageId }) { showClaudeWriting(page: i + 1) }
-                        }
-                        if e.type == "doubts" { controller.reloadDoubts(pageId: pageId) }
-                    }
-                    guard e.notebookId == notebookId else { return }
-                    if e.type == "notebook" { Task { await load() } }
-                }
+                .font(.subheadline.weight(.semibold))
             }
-            .task {
-                // Fallback for when the live connection is down: check for Claude's changes every few seconds.
-                while !Task.isCancelled {
-                    try? await Task.sleep(for: .seconds(8))
-                    guard !Task.isCancelled else { break }
-                    if !live.connected { await load() }
-                }
+            .padding(.horizontal, 16).padding(.vertical, 12)
+            .themedCard(radius: 16)
+            .padding(.horizontal, 22).padding(.top, 10)
+            .transition(.move(edge: .top).combined(with: .opacity))
+        }
+    }
+
+    @ViewBuilder
+    private var claudeWritingOverlay: some View {
+        if let page = claudeWriting, !askingClaude, !askingRough, notice == nil {
+            HStack(spacing: 10) {
+                ClawdView(mood: .walking, size: 30)
+                Text("Claude is writing on page \(page)")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Theme.ink)
             }
-            .onReceive(NotificationCenter.default.publisher(for: .claudeOpenPage)) { note in
-                guard note.userInfo?["notebookId"] as? String == notebookId,
-                      let pageId = note.userInfo?["pageId"] as? String,
-                      let generation = note.userInfo?["generation"] as? Int else { return }
-                Task {
-                    // A page Claude just added may not be loaded yet.
-                    if !controller.knowsPage(pageId) { await load() }
-                    guard library.pageCommandGeneration == generation, library.activeCanvas === controller else { return }
-                    controller.performPageCommand { [weak controller, weak library] in
-                        guard let controller, let library, library.activeCanvas === controller,
-                              library.pageCommandGeneration == generation,
-                              let i = controller.pages.firstIndex(where: { $0.id == pageId }) else { return }
-                        controller.scrollTo(page: i, animated: true)
-                    }
-                }
+            .padding(.leading, 12).padding(.trailing, 16).padding(.vertical, 9)
+            .background(Theme.surface, in: Capsule())
+            .overlay(Capsule().strokeBorder(Theme.orange.opacity(0.35), lineWidth: 1))
+            .shadow(color: Theme.orange.opacity(0.18), radius: 12, y: 4)
+            .padding(.trailing, 22).padding(.top, 10)
+            .transition(.scale(scale: 0.6, anchor: .topTrailing).combined(with: .opacity))
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("editor.claudeWriting")
+        }
+    }
+
+    private func keepScratchButton(_ notebook: Notebook) -> some View {
+        // Scratch pads delete themselves after a week; one tap files this one as a real notebook.
+        Button { controller.flush(); library.ask(.keep(notebook)) } label: {
+            // Toolbars drop a Label's title; spell it out so "Keep" can't be missed.
+            HStack(spacing: 5) {
+                Image(systemName: "tray.and.arrow.down")
+                Text("Keep")
             }
-            .onReceive(NotificationCenter.default.publisher(for: .pagesDeleted)) { note in
-                guard let ids = note.userInfo?["pageIds"] as? [String] else { return }
-                controller.discardPages(ids)
-                RoughStore.remove(ids)
-            }
-            .onDisappear {
-                if library.activeCanvas === controller { library.activeCanvas = nil }
-                controller.cancelDeferredPageCommand()
-                pageCreationTask?.cancel()
-                controller.setViewReportingEnabled(false)
-                controller.onToolPickerVisibilityChange = nil
-                controller.flush(); controller.cancelDoubtSelection()
+            .font(.subheadline.weight(.semibold))
+        }
+        .buttonStyle(.bordered)
+        .tint(Theme.accent)
+        .accessibilityLabel("Keep this scratch pad, \(ExpiryBadge.text(notebook.expiryDate)) before it deletes itself")
+        .accessibilityIdentifier("editor.keep")
+    }
+
+    private var askClaudeToolbarButton: some View {
+        let buttonTint: Color = askingClaude ? Theme.secondaryInk : Theme.orange
+        return Button {
+            askingClaude.toggle()
+            notice = nil
+            if askingClaude {
                 askingRough = false
-                controller.externalSelectionActive = false
-                rough.isOpen = false; rough.flush()
-                library.prepareNotebookDeletion = nil
-                library.resumeNotebookUploads = nil
+                controller.beginDoubtSelection()
+            } else {
+                controller.cancelDoubtSelection()
             }
+        } label: {
+            // Toolbars drop a Label's title; spell it out so the main Claude action reads as one.
+            HStack(spacing: 6) {
+                Image(systemName: askingClaude ? "xmark" : "sparkle")
+                Text(askingClaude ? "Cancel" : "Ask Claude")
+            }
+            .font(.subheadline.weight(.semibold))
+        }
+        .buttonStyle(.borderedProminent)
+        .buttonBorderShape(.capsule)
+        .tint(buttonTint)
+        .disabled(notebook?.pages.isEmpty != false || markingDoubt)
+        .accessibilityLabel(askingClaude ? "Cancel question selection" : "Ask Claude about part of this page")
+        .accessibilityIdentifier("editor.askClaude")
+    }
+
+    private var editorOptionsMenu: some View {
+        Menu {
+            if let notebook {
+                Section("Notebook") {
+                    Button { controller.flush(); library.ask(.renameNotebook(notebook)) } label: { Label("Rename notebook", systemImage: "pencil") }
+                        .accessibilityIdentifier("editor.renameNotebook")
+                    Button(role: .destructive) { library.ask(.deleteNotebook(notebook)) } label: { Label("Delete notebook", systemImage: "trash") }
+                        .accessibilityIdentifier("editor.deleteNotebook")
+                }
+            }
+            Section {
+                Toggle(isOn: $pencilOnly) { Label("Draw with Apple Pencil only", systemImage: "applepencil") }
+                Toggle(isOn: $snapShapes) { Label("Hold to snap shapes", systemImage: "circle.square") }
+                    .accessibilityIdentifier("editor.snapShapes")
+            }
+            Section("Claude's ink") {
+                Toggle(isOn: $showClaude) { Label("Show Claude's ink", systemImage: "eye") }
+                Button { undoClaude(count: 1) } label: { Label("Undo Claude's last mark", systemImage: "arrow.uturn.backward") }
+                Button(role: .destructive) { undoClaude(count: nil) } label: { Label("Clear Claude's ink on this page", systemImage: "trash") }
+            }
+            Button("Page type") { controller.flush(); showPaperPicker = true }.disabled(controller.currentPage == nil).accessibilityIdentifier("editor.pageType")
+            AppearanceMenu.Options()
+        } label: {
+            Image(systemName: "ellipsis.circle")
+        }
+        .accessibilityLabel("Notebook options")
+    }
+
+    @ViewBuilder
+    private var paperPickerSheet: some View {
+        if let notebook, let page = controller.currentPage {
+            PaperPicker(notebook: notebook, page: page) { await load() }
+        }
+    }
+
+    @ViewBuilder
+    private var pageGridSheet: some View {
+        if let notebook {
+            // Layer events update the controller directly; thumbnails should show those changes too.
+            PageGrid(notebook: notebookWithCurrentPages(notebook), currentPageId: controller.currentPage?.id,
+                     beforeMutation: { discarding in
+                         if discarding { await controller.pauseUploads() }
+                         else { try await controller.flushAndWait() }
+                     }, onChanged: { updated in
+                         applyNotebook(updated)
+                         controller.flush()
+                         Task { await library.load() }
+                     }, onFailure: { controller.flush() }) { pageId in
+                showPages = false
+                if let i = controller.pages.firstIndex(where: { $0.id == pageId }) { controller.scrollTo(page: i, animated: false) }
+            }
+        }
+    }
+
+    private func handleAskingRoughChanged(_ selecting: Bool) {
+        controller.externalSelectionActive = selecting
+        if selecting {
+            notice = nil
+            if askingClaude {
+                askingClaude = false
+                controller.cancelDoubtSelection()
+            }
+        }
+    }
+
+    private func handleAppear() {
+        library.activeCanvas = controller
+        library.prepareNotebookDeletion = { id in if id == notebookId { await controller.pauseUploads() } }
+        library.resumeNotebookUploads = { id in if id == notebookId { controller.flush() } }
+        controller.snapShapes = snapShapes
+        controller.onToolPickerVisibilityChange = { visible in toolPickerVisible = visible }
+        toolPickerVisible = controller.toolPicker.isVisible
+        controller.setViewReportingEnabled(scenePhase == .active)
+        controller.onSyncState = { s in sync = s }
+        controller.onPageChange = { i in
+            index = i
+            askingRough = false
+            rough.show(pageId: controller.currentPage?.id)
+            currentPageDoubts = controller.currentPage?.doubts ?? []
+        }
+        controller.onDoubtsChange = { pageId, doubts in
+            if pageId == controller.currentPage?.id {
+                currentPageDoubts = doubts
+            }
+        }
+        controller.onPullToAdd = { Task { await addPage(after: controller.pages.count - 1) } }
+        controller.onDoubtRegion = { pageId, region in
+            askingClaude = false
+            notice = "Saving question…"
+            markingDoubt = true
+            Task {
+                defer { markingDoubt = false }
+                do {
+                    guard let api = API.current else { return }
+                    let doubt = try await api.markDoubt(pageId: pageId, region: region)
+                    controller.addDoubt(doubt)
+                    let message = "Question marked. In Claude, say “check my doubts.”"
+                    notice = message
+                    UIAccessibility.post(notification: .announcement, argument: message)
+                } catch {
+                    notice = "Couldn’t mark this question: \(error.localizedDescription)"
+                }
+            }
+        }
+        controller.onSelectionError = { notice = "Drag a larger rectangle, starting inside one page." }
+        controller.onHintError = { message in notice = "Couldn’t reveal hint: \(message)" }
+        live.onEvent = { e in
+            // (Re)connected: catch up on anything Claude did while we weren't listening.
+            if e.type == "hello" {
+                controller.reportView(immediate: true)
+                Task { await load() }
+                return
+            }
+            if let pageId = e.pageId, controller.knowsPage(pageId) {
+                if e.type == "claudeLayer" {
+                    controller.reloadClaudeLayer(pageId: pageId)
+                    // Skip the toast for changes made from this iPad (opening a hint, undoing a mark).
+                    if Date().timeIntervalSince(controller.lastLocalLayerChange) > 3,
+                       let i = controller.pages.firstIndex(where: { $0.id == pageId }) { showClaudeWriting(page: i + 1) }
+                }
+                if e.type == "doubts" { controller.reloadDoubts(pageId: pageId) }
+            }
+            guard e.notebookId == notebookId else { return }
+            if e.type == "notebook" { Task { await load() } }
+        }
+    }
+
+    private func pollWhenDisconnected() async {
+        // Fallback for when the live connection is down: check for Claude's changes every few seconds.
+        while !Task.isCancelled {
+            try? await Task.sleep(for: .seconds(8))
+            guard !Task.isCancelled else { break }
+            if !live.connected { await load() }
+        }
+    }
+
+    private func handleClaudeOpenPage(_ note: Notification) {
+        guard note.userInfo?["notebookId"] as? String == notebookId,
+              let pageId = note.userInfo?["pageId"] as? String,
+              let generation = note.userInfo?["generation"] as? Int else { return }
+        Task {
+            // A page Claude just added may not be loaded yet.
+            if !controller.knowsPage(pageId) { await load() }
+            guard library.pageCommandGeneration == generation, library.activeCanvas === controller else { return }
+            controller.performPageCommand { [weak controller, weak library] in
+                guard let controller, let library, library.activeCanvas === controller,
+                      library.pageCommandGeneration == generation,
+                      let i = controller.pages.firstIndex(where: { $0.id == pageId }) else { return }
+                controller.scrollTo(page: i, animated: true)
+            }
+        }
+    }
+
+    private func handlePagesDeleted(_ note: Notification) {
+        guard let ids = note.userInfo?["pageIds"] as? [String] else { return }
+        controller.discardPages(ids)
+        RoughStore.remove(ids)
+    }
+
+    private func handleDisappear() {
+        if library.activeCanvas === controller { library.activeCanvas = nil }
+        controller.cancelDeferredPageCommand()
+        pageCreationTask?.cancel()
+        controller.setViewReportingEnabled(false)
+        controller.onToolPickerVisibilityChange = nil
+        controller.flush(); controller.cancelDoubtSelection()
+        askingRough = false
+        controller.externalSelectionActive = false
+        rough.isOpen = false; rough.flush()
+        library.prepareNotebookDeletion = nil
+        library.resumeNotebookUploads = nil
     }
 
     private var bannerMessage: String {
@@ -523,8 +595,9 @@ struct NotebookEditor: View {
                 let upload = API.RoughSnapshotUpload(png: png, sheetNumber: sheetNumber, region: region, textBoxes: textBoxes)
                 let doubt = try await api.markDoubt(pageId: pageId, region: region, rough: upload)
                 controller.addDoubt(doubt)
-                notice = "Question marked from Rough sheet \(sheetNumber). In Claude, say “check my doubts.”"
-                UIAccessibility.post(notification: .announcement, argument: notice)
+                let message = "Question marked from Rough sheet \(sheetNumber). In Claude, say “check my doubts.”"
+                notice = message
+                UIAccessibility.post(notification: .announcement, argument: message)
             } catch {
                 notice = "Couldn’t mark this question: \(error.localizedDescription)"
             }
