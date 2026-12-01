@@ -1,0 +1,563 @@
+Command line invocation:
+    /Applications/Xcode_16.4.app/Contents/Developer/usr/bin/xcodebuild -project ClaudeBook.xcodeproj -scheme ClaudeBook -configuration Debug -destination id=9370DCC5-8B8E-4FE3-9468-AECEED752C4C -derivedDataPath test-build -resultBundlePath TestResults.xcresult -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO test
+
+Build settings from command line:
+    CODE_SIGNING_ALLOWED = NO
+
+Writing result bundle at path:
+	/Users/runner/work/claudebook/claudebook/ios/TestResults.xcresult
+
+--- xcodebuild: WARNING: Using the first of multiple matching destinations:
+{ platform:iOS Simulator, arch:arm64, id:9370DCC5-8B8E-4FE3-9468-AECEED752C4C, OS:18.5, name:iPad Pro 11-inch (M4) }
+{ platform:iOS Simulator, arch:x86_64, id:9370DCC5-8B8E-4FE3-9468-AECEED752C4C, OS:18.5, name:iPad Pro 11-inch (M4) }
+ComputePackagePrebuildTargetDependencyGraph
+
+Prepare packages
+
+CreateBuildRequest
+
+SendProjectDescription
+
+CreateBuildOperation
+
+ComputeTargetDependencyGraph
+note: Building targets in dependency order
+note: Target dependency graph (3 targets)
+    Target 'ClaudeBookUITests' in project 'ClaudeBook'
+        ➜ Explicit dependency on target 'ClaudeBook' in project 'ClaudeBook'
+    Target 'ClaudeBookTests' in project 'ClaudeBook'
+        ➜ Explicit dependency on target 'ClaudeBook' in project 'ClaudeBook'
+    Target 'ClaudeBook' in project 'ClaudeBook' (no dependencies)
+
+GatherProvisioningInputs
+
+CreateBuildDescription
+
+ExecuteExternalTool /Applications/Xcode_16.4.app/Contents/Developer/usr/bin/actool --print-asset-tag-combinations --output-format xml1 /Users/runner/work/claudebook/claudebook/ios/ClaudeBook/Assets.xcassets
+
+ExecuteExternalTool /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc --version
+
+ExecuteExternalTool /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang -v -E -dM -isysroot /Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator18.5.sdk -x c -c /dev/null
+
+ExecuteExternalTool /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/ld -version_details
+
+ExecuteExternalTool /Applications/Xcode_16.4.app/Contents/Developer/usr/bin/actool --version --output-format xml1
+
+Build description signature: 8b50f18b449084f93fc320f40a6160e3
+Build description path: /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/XCBuildData/8b50f18b449084f93fc320f40a6160e3.xcbuilddata
+ClangStatCache /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang-stat-cache /Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator18.5.sdk /Users/runner/work/claudebook/claudebook/ios/test-build/SDKStatCaches.noindex/iphonesimulator18.5-22F76-96ae0914227b19deccb34b33ba7b5dea.sdkstatcache
+    cd /Users/runner/work/claudebook/claudebook/ios/ClaudeBook.xcodeproj
+    /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang-stat-cache /Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator18.5.sdk -o /Users/runner/work/claudebook/claudebook/ios/test-build/SDKStatCaches.noindex/iphonesimulator18.5-22F76-96ae0914227b19deccb34b33ba7b5dea.sdkstatcache
+
+CreateBuildDirectory /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Products
+    cd /Users/runner/work/claudebook/claudebook/ios/ClaudeBook.xcodeproj
+    builtin-create-build-directory /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Products
+
+CreateBuildDirectory /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex
+    cd /Users/runner/work/claudebook/claudebook/ios/ClaudeBook.xcodeproj
+    builtin-create-build-directory /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex
+
+WriteAuxiliaryFile /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBook-aca783ce8a575658f5b77fce3d7c5058-VFS-iphonesimulator/all-product-headers.yaml
+    cd /Users/runner/work/claudebook/claudebook/ios/ClaudeBook.xcodeproj
+    write-file /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBook-aca783ce8a575658f5b77fce3d7c5058-VFS-iphonesimulator/all-product-headers.yaml
+
+CreateBuildDirectory /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Products/Debug-iphonesimulator
+    cd /Users/runner/work/claudebook/claudebook/ios/ClaudeBook.xcodeproj
+    builtin-create-build-directory /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Products/Debug-iphonesimulator
+
+CreateBuildDirectory /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/EagerLinkingTBDs/Debug-iphonesimulator
+    cd /Users/runner/work/claudebook/claudebook/ios/ClaudeBook.xcodeproj
+    builtin-create-build-directory /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/EagerLinkingTBDs/Debug-iphonesimulator
+
+WriteAuxiliaryFile /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBookUITests.build/ProductTypeInfoPlistAdditions.plist (in target 'ClaudeBookUITests' from project 'ClaudeBook')
+    cd /Users/runner/work/claudebook/claudebook/ios
+    write-file /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBookUITests.build/ProductTypeInfoPlistAdditions.plist
+
+WriteAuxiliaryFile /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBookUITests.build/Objects-normal/arm64/ClaudeBookUITests_const_extract_protocols.json (in target 'ClaudeBookUITests' from project 'ClaudeBook')
+    cd /Users/runner/work/claudebook/claudebook/ios
+    write-file /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBookUITests.build/Objects-normal/arm64/ClaudeBookUITests_const_extract_protocols.json
+
+WriteAuxiliaryFile /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBookUITests.build/Objects-normal/arm64/ClaudeBookUITests.SwiftFileList (in target 'ClaudeBookUITests' from project 'ClaudeBook')
+    cd /Users/runner/work/claudebook/claudebook/ios
+    write-file /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBookUITests.build/Objects-normal/arm64/ClaudeBookUITests.SwiftFileList
+
+WriteAuxiliaryFile /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBookUITests.build/Objects-normal/arm64/ClaudeBookUITests.SwiftConstValuesFileList (in target 'ClaudeBookUITests' from project 'ClaudeBook')
+    cd /Users/runner/work/claudebook/claudebook/ios
+    write-file /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBookUITests.build/Objects-normal/arm64/ClaudeBookUITests.SwiftConstValuesFileList
+
+WriteAuxiliaryFile /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBookUITests.build/Objects-normal/arm64/ClaudeBookUITests.LinkFileList (in target 'ClaudeBookUITests' from project 'ClaudeBook')
+    cd /Users/runner/work/claudebook/claudebook/ios
+    write-file /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBookUITests.build/Objects-normal/arm64/ClaudeBookUITests.LinkFileList
+
+WriteAuxiliaryFile /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBookUITests.build/Objects-normal/arm64/ClaudeBookUITests-OutputFileMap.json (in target 'ClaudeBookUITests' from project 'ClaudeBook')
+    cd /Users/runner/work/claudebook/claudebook/ios
+    write-file /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBookUITests.build/Objects-normal/arm64/ClaudeBookUITests-OutputFileMap.json
+
+WriteAuxiliaryFile /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBookUITests.build/ClaudeBookUITests.hmap (in target 'ClaudeBookUITests' from project 'ClaudeBook')
+    cd /Users/runner/work/claudebook/claudebook/ios
+    write-file /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBookUITests.build/ClaudeBookUITests.hmap
+
+WriteAuxiliaryFile /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBookUITests.build/ClaudeBookUITests.DependencyStaticMetadataFileList (in target 'ClaudeBookUITests' from project 'ClaudeBook')
+    cd /Users/runner/work/claudebook/claudebook/ios
+    write-file /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBookUITests.build/ClaudeBookUITests.DependencyStaticMetadataFileList
+
+WriteAuxiliaryFile /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBookUITests.build/ClaudeBookUITests.DependencyMetadataFileList (in target 'ClaudeBookUITests' from project 'ClaudeBook')
+    cd /Users/runner/work/claudebook/claudebook/ios
+    write-file /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBookUITests.build/ClaudeBookUITests.DependencyMetadataFileList
+
+WriteAuxiliaryFile /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBookUITests.build/ClaudeBookUITests-project-headers.hmap (in target 'ClaudeBookUITests' from project 'ClaudeBook')
+    cd /Users/runner/work/claudebook/claudebook/ios
+    write-file /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBookUITests.build/ClaudeBookUITests-project-headers.hmap
+
+WriteAuxiliaryFile /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBookUITests.build/ClaudeBookUITests-own-target-headers.hmap (in target 'ClaudeBookUITests' from project 'ClaudeBook')
+    cd /Users/runner/work/claudebook/claudebook/ios
+    write-file /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBookUITests.build/ClaudeBookUITests-own-target-headers.hmap
+
+WriteAuxiliaryFile /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBookUITests.build/ClaudeBookUITests-generated-files.hmap (in target 'ClaudeBookUITests' from project 'ClaudeBook')
+    cd /Users/runner/work/claudebook/claudebook/ios
+    write-file /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBookUITests.build/ClaudeBookUITests-generated-files.hmap
+
+WriteAuxiliaryFile /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBookUITests.build/ClaudeBookUITests-all-target-headers.hmap (in target 'ClaudeBookUITests' from project 'ClaudeBook')
+    cd /Users/runner/work/claudebook/claudebook/ios
+    write-file /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBookUITests.build/ClaudeBookUITests-all-target-headers.hmap
+
+WriteAuxiliaryFile /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBookUITests.build/ClaudeBookUITests-all-non-framework-target-headers.hmap (in target 'ClaudeBookUITests' from project 'ClaudeBook')
+    cd /Users/runner/work/claudebook/claudebook/ios
+    write-file /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBookUITests.build/ClaudeBookUITests-all-non-framework-target-headers.hmap
+
+WriteAuxiliaryFile /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBookTests.build/empty-ClaudeBookTests.plist (in target 'ClaudeBookTests' from project 'ClaudeBook')
+    cd /Users/runner/work/claudebook/claudebook/ios
+    write-file /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBookTests.build/empty-ClaudeBookTests.plist
+
+WriteAuxiliaryFile /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBookTests.build/Objects-normal/arm64/ClaudeBookTests_const_extract_protocols.json (in target 'ClaudeBookTests' from project 'ClaudeBook')
+    cd /Users/runner/work/claudebook/claudebook/ios
+    write-file /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBookTests.build/Objects-normal/arm64/ClaudeBookTests_const_extract_protocols.json
+
+WriteAuxiliaryFile /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBookTests.build/Objects-normal/arm64/ClaudeBookTests.SwiftFileList (in target 'ClaudeBookTests' from project 'ClaudeBook')
+    cd /Users/runner/work/claudebook/claudebook/ios
+    write-file /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBookTests.build/Objects-normal/arm64/ClaudeBookTests.SwiftFileList
+
+WriteAuxiliaryFile /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBookTests.build/Objects-normal/arm64/ClaudeBookTests.SwiftConstValuesFileList (in target 'ClaudeBookTests' from project 'ClaudeBook')
+    cd /Users/runner/work/claudebook/claudebook/ios
+    write-file /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBookTests.build/Objects-normal/arm64/ClaudeBookTests.SwiftConstValuesFileList
+
+WriteAuxiliaryFile /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBookTests.build/Objects-normal/arm64/ClaudeBookTests.LinkFileList (in target 'ClaudeBookTests' from project 'ClaudeBook')
+    cd /Users/runner/work/claudebook/claudebook/ios
+    write-file /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBookTests.build/Objects-normal/arm64/ClaudeBookTests.LinkFileList
+
+WriteAuxiliaryFile /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBookTests.build/Objects-normal/arm64/ClaudeBookTests-OutputFileMap.json (in target 'ClaudeBookTests' from project 'ClaudeBook')
+    cd /Users/runner/work/claudebook/claudebook/ios
+    write-file /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBookTests.build/Objects-normal/arm64/ClaudeBookTests-OutputFileMap.json
+
+WriteAuxiliaryFile /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBookTests.build/ClaudeBookTests.hmap (in target 'ClaudeBookTests' from project 'ClaudeBook')
+    cd /Users/runner/work/claudebook/claudebook/ios
+    write-file /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBookTests.build/ClaudeBookTests.hmap
+
+WriteAuxiliaryFile /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBookTests.build/ClaudeBookTests.DependencyStaticMetadataFileList (in target 'ClaudeBookTests' from project 'ClaudeBook')
+    cd /Users/runner/work/claudebook/claudebook/ios
+    write-file /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBookTests.build/ClaudeBookTests.DependencyStaticMetadataFileList
+
+WriteAuxiliaryFile /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBookTests.build/ClaudeBookTests.DependencyMetadataFileList (in target 'ClaudeBookTests' from project 'ClaudeBook')
+    cd /Users/runner/work/claudebook/claudebook/ios
+    write-file /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBookTests.build/ClaudeBookTests.DependencyMetadataFileList
+
+WriteAuxiliaryFile /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBookTests.build/ClaudeBookTests-project-headers.hmap (in target 'ClaudeBookTests' from project 'ClaudeBook')
+    cd /Users/runner/work/claudebook/claudebook/ios
+    write-file /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBookTests.build/ClaudeBookTests-project-headers.hmap
+
+WriteAuxiliaryFile /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBookTests.build/ClaudeBookTests-own-target-headers.hmap (in target 'ClaudeBookTests' from project 'ClaudeBook')
+    cd /Users/runner/work/claudebook/claudebook/ios
+    write-file /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBookTests.build/ClaudeBookTests-own-target-headers.hmap
+
+WriteAuxiliaryFile /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBookTests.build/ClaudeBookTests-generated-files.hmap (in target 'ClaudeBookTests' from project 'ClaudeBook')
+    cd /Users/runner/work/claudebook/claudebook/ios
+    write-file /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBookTests.build/ClaudeBookTests-generated-files.hmap
+
+WriteAuxiliaryFile /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBookTests.build/ClaudeBookTests-all-target-headers.hmap (in target 'ClaudeBookTests' from project 'ClaudeBook')
+    cd /Users/runner/work/claudebook/claudebook/ios
+    write-file /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBookTests.build/ClaudeBookTests-all-target-headers.hmap
+
+WriteAuxiliaryFile /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBookTests.build/ClaudeBookTests-all-non-framework-target-headers.hmap (in target 'ClaudeBookTests' from project 'ClaudeBook')
+    cd /Users/runner/work/claudebook/claudebook/ios
+    write-file /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBookTests.build/ClaudeBookTests-all-non-framework-target-headers.hmap
+
+WriteAuxiliaryFile /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBook.build/Objects-normal/arm64/ClaudeBook_const_extract_protocols.json (in target 'ClaudeBook' from project 'ClaudeBook')
+    cd /Users/runner/work/claudebook/claudebook/ios
+    write-file /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBook.build/Objects-normal/arm64/ClaudeBook_const_extract_protocols.json
+
+WriteAuxiliaryFile /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBook.build/Objects-normal/arm64/ClaudeBook.SwiftFileList (in target 'ClaudeBook' from project 'ClaudeBook')
+    cd /Users/runner/work/claudebook/claudebook/ios
+    write-file /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBook.build/Objects-normal/arm64/ClaudeBook.SwiftFileList
+
+WriteAuxiliaryFile /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBook.build/Objects-normal/arm64/ClaudeBook.SwiftConstValuesFileList (in target 'ClaudeBook' from project 'ClaudeBook')
+    cd /Users/runner/work/claudebook/claudebook/ios
+    write-file /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBook.build/Objects-normal/arm64/ClaudeBook.SwiftConstValuesFileList
+
+WriteAuxiliaryFile /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBook.build/Objects-normal/arm64/ClaudeBook.LinkFileList (in target 'ClaudeBook' from project 'ClaudeBook')
+    cd /Users/runner/work/claudebook/claudebook/ios
+    write-file /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBook.build/Objects-normal/arm64/ClaudeBook.LinkFileList
+
+WriteAuxiliaryFile /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBook.build/Objects-normal/arm64/ClaudeBook-OutputFileMap.json (in target 'ClaudeBook' from project 'ClaudeBook')
+    cd /Users/runner/work/claudebook/claudebook/ios
+    write-file /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBook.build/Objects-normal/arm64/ClaudeBook-OutputFileMap.json
+
+WriteAuxiliaryFile /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBook.build/ClaudeBook.hmap (in target 'ClaudeBook' from project 'ClaudeBook')
+    cd /Users/runner/work/claudebook/claudebook/ios
+    write-file /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBook.build/ClaudeBook.hmap
+
+WriteAuxiliaryFile /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBook.build/ClaudeBook.DependencyStaticMetadataFileList (in target 'ClaudeBook' from project 'ClaudeBook')
+    cd /Users/runner/work/claudebook/claudebook/ios
+    write-file /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBook.build/ClaudeBook.DependencyStaticMetadataFileList
+
+WriteAuxiliaryFile /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBook.build/ClaudeBook.DependencyMetadataFileList (in target 'ClaudeBook' from project 'ClaudeBook')
+    cd /Users/runner/work/claudebook/claudebook/ios
+    write-file /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBook.build/ClaudeBook.DependencyMetadataFileList
+
+WriteAuxiliaryFile /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBook.build/ClaudeBook-project-headers.hmap (in target 'ClaudeBook' from project 'ClaudeBook')
+    cd /Users/runner/work/claudebook/claudebook/ios
+    write-file /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBook.build/ClaudeBook-project-headers.hmap
+
+WriteAuxiliaryFile /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBook.build/ClaudeBook-own-target-headers.hmap (in target 'ClaudeBook' from project 'ClaudeBook')
+    cd /Users/runner/work/claudebook/claudebook/ios
+    write-file /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBook.build/ClaudeBook-own-target-headers.hmap
+
+WriteAuxiliaryFile /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBook.build/ClaudeBook-generated-files.hmap (in target 'ClaudeBook' from project 'ClaudeBook')
+    cd /Users/runner/work/claudebook/claudebook/ios
+    write-file /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBook.build/ClaudeBook-generated-files.hmap
+
+WriteAuxiliaryFile /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBook.build/ClaudeBook-all-target-headers.hmap (in target 'ClaudeBook' from project 'ClaudeBook')
+    cd /Users/runner/work/claudebook/claudebook/ios
+    write-file /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBook.build/ClaudeBook-all-target-headers.hmap
+
+WriteAuxiliaryFile /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBook.build/ClaudeBook-all-non-framework-target-headers.hmap (in target 'ClaudeBook' from project 'ClaudeBook')
+    cd /Users/runner/work/claudebook/claudebook/ios
+    write-file /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBook.build/ClaudeBook-all-non-framework-target-headers.hmap
+
+WriteAuxiliaryFile /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBook.build/ClaudeBook-DebugDylibPath-normal-arm64.txt (in target 'ClaudeBook' from project 'ClaudeBook')
+    cd /Users/runner/work/claudebook/claudebook/ios
+    write-file /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBook.build/ClaudeBook-DebugDylibPath-normal-arm64.txt
+
+WriteAuxiliaryFile /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBook.build/ClaudeBook-DebugDylibInstallName-normal-arm64.txt (in target 'ClaudeBook' from project 'ClaudeBook')
+    cd /Users/runner/work/claudebook/claudebook/ios
+    write-file /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBook.build/ClaudeBook-DebugDylibInstallName-normal-arm64.txt
+
+MkDir /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Products/Debug-iphonesimulator/ClaudeBookUITests-Runner.app/PlugIns/ClaudeBookUITests.xctest (in target 'ClaudeBookUITests' from project 'ClaudeBook')
+    cd /Users/runner/work/claudebook/claudebook/ios
+    /bin/mkdir -p /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Products/Debug-iphonesimulator/ClaudeBookUITests-Runner.app/PlugIns/ClaudeBookUITests.xctest
+
+MkDir /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Products/Debug-iphonesimulator/ClaudeBook.app/PlugIns/ClaudeBookTests.xctest (in target 'ClaudeBookTests' from project 'ClaudeBook')
+    cd /Users/runner/work/claudebook/claudebook/ios
+    /bin/mkdir -p /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Products/Debug-iphonesimulator/ClaudeBook.app/PlugIns/ClaudeBookTests.xctest
+
+MkDir /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Products/Debug-iphonesimulator/ClaudeBook.app/PlugIns (in target 'ClaudeBook' from project 'ClaudeBook')
+    cd /Users/runner/work/claudebook/claudebook/ios
+    /bin/mkdir -p /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Products/Debug-iphonesimulator/ClaudeBook.app/PlugIns
+
+MkDir /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Products/Debug-iphonesimulator/ClaudeBook.app/Frameworks (in target 'ClaudeBook' from project 'ClaudeBook')
+    cd /Users/runner/work/claudebook/claudebook/ios
+    /bin/mkdir -p /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Products/Debug-iphonesimulator/ClaudeBook.app/Frameworks
+
+MkDir /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Products/Debug-iphonesimulator/ClaudeBook.app (in target 'ClaudeBook' from project 'ClaudeBook')
+    cd /Users/runner/work/claudebook/claudebook/ios
+    /bin/mkdir -p /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Products/Debug-iphonesimulator/ClaudeBook.app
+
+Ld /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Products/Debug-iphonesimulator/ClaudeBook.app/__preview.dylib normal (in target 'ClaudeBook' from project 'ClaudeBook')
+    cd /Users/runner/work/claudebook/claudebook/ios
+    /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang -Xlinker -reproducible -target arm64-apple-ios17.0-simulator -dynamiclib -isysroot /Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator18.5.sdk -O0 -L/Users/runner/work/claudebook/claudebook/ios/test-build/Build/Products/Debug-iphonesimulator -F/Users/runner/work/claudebook/claudebook/ios/test-build/Build/Products/Debug-iphonesimulator -install_name @rpath/ClaudeBook.debug.dylib -dead_strip -rdynamic -Xlinker -no_deduplicate -Xlinker -objc_abi_version -Xlinker 2 -Xlinker -dependency_info -Xlinker /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBook.build/Objects-normal/arm64/ClaudeBook_dependency_info.dat -o /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Products/Debug-iphonesimulator/ClaudeBook.app/__preview.dylib
+
+MkDir /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBook.build/assetcatalog_output/unthinned (in target 'ClaudeBook' from project 'ClaudeBook')
+    cd /Users/runner/work/claudebook/claudebook/ios
+    /bin/mkdir -p /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBook.build/assetcatalog_output/unthinned
+
+MkDir /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBook.build/assetcatalog_output/thinned (in target 'ClaudeBook' from project 'ClaudeBook')
+    cd /Users/runner/work/claudebook/claudebook/ios
+    /bin/mkdir -p /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBook.build/assetcatalog_output/thinned
+
+GenerateAssetSymbols /Users/runner/work/claudebook/claudebook/ios/ClaudeBook/Assets.xcassets (in target 'ClaudeBook' from project 'ClaudeBook')
+    cd /Users/runner/work/claudebook/claudebook/ios
+    /Applications/Xcode_16.4.app/Contents/Developer/usr/bin/actool /Users/runner/work/claudebook/claudebook/ios/ClaudeBook/Assets.xcassets --compile /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Products/Debug-iphonesimulator/ClaudeBook.app --output-format human-readable-text --notices --warnings --export-dependency-info /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBook.build/assetcatalog_dependencies --output-partial-info-plist /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBook.build/assetcatalog_generated_info.plist --app-icon AppIcon --compress-pngs --enable-on-demand-resources YES --development-region en --target-device ipad --minimum-deployment-target 17.0 --platform iphonesimulator --bundle-identifier in.clarifiq.claudebook --generate-swift-asset-symbol-extensions NO --generate-swift-asset-symbols /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBook.build/DerivedSources/GeneratedAssetSymbols.swift --generate-objc-asset-symbols /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBook.build/DerivedSources/GeneratedAssetSymbols.h --generate-asset-symbol-index /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBook.build/DerivedSources/GeneratedAssetSymbols-Index.plist
+/* com.apple.actool.compilation-results */
+/Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBook.build/DerivedSources/GeneratedAssetSymbols-Index.plist
+/Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBook.build/DerivedSources/GeneratedAssetSymbols.h
+/Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBook.build/DerivedSources/GeneratedAssetSymbols.swift
+
+
+CpResource /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Products/Debug-iphonesimulator/ClaudeBook.app/paper-templates.json /Users/runner/work/claudebook/claudebook/server/src/paper-templates.json (in target 'ClaudeBook' from project 'ClaudeBook')
+    cd /Users/runner/work/claudebook/claudebook/ios
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks /Users/runner/work/claudebook/claudebook/server/src/paper-templates.json /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Products/Debug-iphonesimulator/ClaudeBook.app
+
+Copy /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Products/Debug-iphonesimulator/ClaudeBook.app/Frameworks/libXCTestSwiftSupport.dylib /Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib/libXCTestSwiftSupport.dylib (in target 'ClaudeBook' from project 'ClaudeBook')
+    cd /Users/runner/work/claudebook/claudebook/ios
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -exclude Headers -exclude PrivateHeaders -exclude Modules -exclude \*.tbd -resolve-src-symlinks /Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib/libXCTestSwiftSupport.dylib /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Products/Debug-iphonesimulator/ClaudeBook.app/Frameworks
+
+Copy /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Products/Debug-iphonesimulator/ClaudeBook.app/Frameworks/libXCTestBundleInject.dylib /Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib/libXCTestBundleInject.dylib (in target 'ClaudeBook' from project 'ClaudeBook')
+    cd /Users/runner/work/claudebook/claudebook/ios
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -exclude Headers -exclude PrivateHeaders -exclude Modules -exclude \*.tbd -resolve-src-symlinks /Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib/libXCTestBundleInject.dylib /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Products/Debug-iphonesimulator/ClaudeBook.app/Frameworks
+
+Copy /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Products/Debug-iphonesimulator/ClaudeBook.app/Frameworks/XCUnit.framework /Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/PrivateFrameworks/XCUnit.framework (in target 'ClaudeBook' from project 'ClaudeBook')
+    cd /Users/runner/work/claudebook/claudebook/ios
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -exclude Headers -exclude PrivateHeaders -exclude Modules -exclude \*.tbd -resolve-src-symlinks /Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/PrivateFrameworks/XCUnit.framework /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Products/Debug-iphonesimulator/ClaudeBook.app/Frameworks
+
+Copy /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Products/Debug-iphonesimulator/ClaudeBook.app/Frameworks/XCUIAutomation.framework /Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Frameworks/XCUIAutomation.framework (in target 'ClaudeBook' from project 'ClaudeBook')
+    cd /Users/runner/work/claudebook/claudebook/ios
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -exclude Headers -exclude PrivateHeaders -exclude Modules -exclude \*.tbd -resolve-src-symlinks /Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Frameworks/XCUIAutomation.framework /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Products/Debug-iphonesimulator/ClaudeBook.app/Frameworks
+
+Copy /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Products/Debug-iphonesimulator/ClaudeBook.app/Frameworks/XCTestSupport.framework /Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/PrivateFrameworks/XCTestSupport.framework (in target 'ClaudeBook' from project 'ClaudeBook')
+    cd /Users/runner/work/claudebook/claudebook/ios
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -exclude Headers -exclude PrivateHeaders -exclude Modules -exclude \*.tbd -resolve-src-symlinks /Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/PrivateFrameworks/XCTestSupport.framework /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Products/Debug-iphonesimulator/ClaudeBook.app/Frameworks
+
+Copy /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Products/Debug-iphonesimulator/ClaudeBook.app/Frameworks/XCTestCore.framework /Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/PrivateFrameworks/XCTestCore.framework (in target 'ClaudeBook' from project 'ClaudeBook')
+    cd /Users/runner/work/claudebook/claudebook/ios
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -exclude Headers -exclude PrivateHeaders -exclude Modules -exclude \*.tbd -resolve-src-symlinks /Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/PrivateFrameworks/XCTestCore.framework /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Products/Debug-iphonesimulator/ClaudeBook.app/Frameworks
+
+Copy /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Products/Debug-iphonesimulator/ClaudeBook.app/Frameworks/XCTest.framework /Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Frameworks/XCTest.framework (in target 'ClaudeBook' from project 'ClaudeBook')
+    cd /Users/runner/work/claudebook/claudebook/ios
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -exclude Headers -exclude PrivateHeaders -exclude Modules -exclude \*.tbd -resolve-src-symlinks /Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Frameworks/XCTest.framework /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Products/Debug-iphonesimulator/ClaudeBook.app/Frameworks
+
+Copy /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Products/Debug-iphonesimulator/ClaudeBook.app/Frameworks/XCTAutomationSupport.framework /Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/PrivateFrameworks/XCTAutomationSupport.framework (in target 'ClaudeBook' from project 'ClaudeBook')
+    cd /Users/runner/work/claudebook/claudebook/ios
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -exclude Headers -exclude PrivateHeaders -exclude Modules -exclude \*.tbd -resolve-src-symlinks /Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/PrivateFrameworks/XCTAutomationSupport.framework /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Products/Debug-iphonesimulator/ClaudeBook.app/Frameworks
+
+Copy /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Products/Debug-iphonesimulator/ClaudeBook.app/Frameworks/Testing.framework /Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Frameworks/Testing.framework (in target 'ClaudeBook' from project 'ClaudeBook')
+    cd /Users/runner/work/claudebook/claudebook/ios
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -exclude Headers -exclude PrivateHeaders -exclude Modules -exclude \*.tbd -resolve-src-symlinks /Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Frameworks/Testing.framework /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Products/Debug-iphonesimulator/ClaudeBook.app/Frameworks
+
+CompileAssetCatalogVariant thinned /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Products/Debug-iphonesimulator/ClaudeBook.app /Users/runner/work/claudebook/claudebook/ios/ClaudeBook/Assets.xcassets (in target 'ClaudeBook' from project 'ClaudeBook')
+    cd /Users/runner/work/claudebook/claudebook/ios
+    /Applications/Xcode_16.4.app/Contents/Developer/usr/bin/actool /Users/runner/work/claudebook/claudebook/ios/ClaudeBook/Assets.xcassets --compile /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBook.build/assetcatalog_output/thinned --output-format human-readable-text --notices --warnings --export-dependency-info /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBook.build/assetcatalog_dependencies_thinned --output-partial-info-plist /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBook.build/assetcatalog_generated_info.plist_thinned --app-icon AppIcon --compress-pngs --enable-on-demand-resources YES --filter-for-thinning-device-configuration iPad16,4-A --filter-for-device-os-version 18.5 --development-region en --target-device ipad --minimum-deployment-target 17.0 --platform iphonesimulator
+/* com.apple.actool.compilation-results */
+/Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBook.build/assetcatalog_generated_info.plist_thinned
+/Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBook.build/assetcatalog_output/thinned/AppIcon60x60@2x.png
+/Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBook.build/assetcatalog_output/thinned/AppIcon76x76@2x~ipad.png
+/Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBook.build/assetcatalog_output/thinned/Assets.car
+
+
+SwiftDriver ClaudeBook normal arm64 com.apple.xcode.tools.swift.compiler (in target 'ClaudeBook' from project 'ClaudeBook')
+    cd /Users/runner/work/claudebook/claudebook/ios
+    builtin-SwiftDriver -- /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc -module-name ClaudeBook -Onone -enforce-exclusivity\=checked @/Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBook.build/Objects-normal/arm64/ClaudeBook.SwiftFileList -DDEBUG -enable-bare-slash-regex -enable-experimental-feature DebugDescriptionMacro -sdk /Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator18.5.sdk -target arm64-apple-ios17.0-simulator -g -module-cache-path /Users/runner/work/claudebook/claudebook/ios/test-build/ModuleCache.noindex -Xfrontend -serialize-debugging-options -enable-testing -index-store-path /Users/runner/work/claudebook/claudebook/ios/test-build/Index.noindex/DataStore -swift-version 5 -I /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Products/Debug-iphonesimulator -F /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Products/Debug-iphonesimulator -c -j3 -enable-batch-mode -incremental -Xcc -ivfsstatcache -Xcc /Users/runner/work/claudebook/claudebook/ios/test-build/SDKStatCaches.noindex/iphonesimulator18.5-22F76-96ae0914227b19deccb34b33ba7b5dea.sdkstatcache -output-file-map /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBook.build/Objects-normal/arm64/ClaudeBook-OutputFileMap.json -use-frontend-parseable-output -save-temps -no-color-diagnostics -serialize-diagnostics -emit-dependencies -emit-module -emit-module-path /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBook.build/Objects-normal/arm64/ClaudeBook.swiftmodule -validate-clang-modules-once -clang-build-session-file /Users/runner/work/claudebook/claudebook/ios/test-build/ModuleCache.noindex/Session.modulevalidation -Xcc -I/Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBook.build/swift-overrides.hmap -emit-const-values -Xfrontend -const-gather-protocols-file -Xfrontend /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBook.build/Objects-normal/arm64/ClaudeBook_const_extract_protocols.json -Xcc -iquote -Xcc /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBook.build/ClaudeBook-generated-files.hmap -Xcc -I/Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBook.build/ClaudeBook-own-target-headers.hmap -Xcc -I/Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBook.build/ClaudeBook-all-target-headers.hmap -Xcc -iquote -Xcc /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBook.build/ClaudeBook-project-headers.hmap -Xcc -I/Users/runner/work/claudebook/claudebook/ios/test-build/Build/Products/Debug-iphonesimulator/include -Xcc -I/Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBook.build/DerivedSources-normal/arm64 -Xcc -I/Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBook.build/DerivedSources/arm64 -Xcc -I/Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBook.build/DerivedSources -Xcc -DDEBUG\=1 -emit-objc-header -emit-objc-header-path /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBook.build/Objects-normal/arm64/ClaudeBook-Swift.h -working-directory /Users/runner/work/claudebook/claudebook/ios -experimental-emit-module-separately -disable-cmo
+
+SwiftCompile normal arm64 Compiling\ API.swift,\ HintPad.swift,\ ImageCache.swift,\ Library.swift,\ Models.swift,\ PDFExport.swift,\ PageCanvas.swift /Users/runner/work/claudebook/claudebook/ios/ClaudeBook/API.swift /Users/runner/work/claudebook/claudebook/ios/ClaudeBook/HintPad.swift /Users/runner/work/claudebook/claudebook/ios/ClaudeBook/ImageCache.swift /Users/runner/work/claudebook/claudebook/ios/ClaudeBook/Library.swift /Users/runner/work/claudebook/claudebook/ios/ClaudeBook/Models.swift /Users/runner/work/claudebook/claudebook/ios/ClaudeBook/PDFExport.swift /Users/runner/work/claudebook/claudebook/ios/ClaudeBook/PageCanvas.swift (in target 'ClaudeBook' from project 'ClaudeBook')
+SwiftCompile normal arm64 /Users/runner/work/claudebook/claudebook/ios/ClaudeBook/API.swift (in target 'ClaudeBook' from project 'ClaudeBook')
+    cd /Users/runner/work/claudebook/claudebook/ios
+    
+
+SwiftCompile normal arm64 /Users/runner/work/claudebook/claudebook/ios/ClaudeBook/HintPad.swift (in target 'ClaudeBook' from project 'ClaudeBook')
+    cd /Users/runner/work/claudebook/claudebook/ios
+    
+
+SwiftCompile normal arm64 /Users/runner/work/claudebook/claudebook/ios/ClaudeBook/ImageCache.swift (in target 'ClaudeBook' from project 'ClaudeBook')
+    cd /Users/runner/work/claudebook/claudebook/ios
+    
+
+SwiftCompile normal arm64 /Users/runner/work/claudebook/claudebook/ios/ClaudeBook/Library.swift (in target 'ClaudeBook' from project 'ClaudeBook')
+    cd /Users/runner/work/claudebook/claudebook/ios
+    
+
+SwiftCompile normal arm64 /Users/runner/work/claudebook/claudebook/ios/ClaudeBook/Models.swift (in target 'ClaudeBook' from project 'ClaudeBook')
+    cd /Users/runner/work/claudebook/claudebook/ios
+    
+
+SwiftCompile normal arm64 /Users/runner/work/claudebook/claudebook/ios/ClaudeBook/PDFExport.swift (in target 'ClaudeBook' from project 'ClaudeBook')
+    cd /Users/runner/work/claudebook/claudebook/ios
+    
+
+SwiftCompile normal arm64 /Users/runner/work/claudebook/claudebook/ios/ClaudeBook/PageCanvas.swift (in target 'ClaudeBook' from project 'ClaudeBook')
+    cd /Users/runner/work/claudebook/claudebook/ios
+    
+
+SwiftEmitModule normal arm64 Emitting\ module\ for\ ClaudeBook (in target 'ClaudeBook' from project 'ClaudeBook')
+
+EmitSwiftModule normal arm64 (in target 'ClaudeBook' from project 'ClaudeBook')
+    cd /Users/runner/work/claudebook/claudebook/ios
+    
+
+SwiftCompile normal arm64 Compiling\ PageLayers.swift,\ PageManagement.swift,\ PageSync.swift,\ PaperPicker.swift,\ PaperTemplates.swift,\ PencilDoubleTap.swift,\ RoughPad.swift /Users/runner/work/claudebook/claudebook/ios/ClaudeBook/PageLayers.swift /Users/runner/work/claudebook/claudebook/ios/ClaudeBook/PageManagement.swift /Users/runner/work/claudebook/claudebook/ios/ClaudeBook/PageSync.swift /Users/runner/work/claudebook/claudebook/ios/ClaudeBook/PaperPicker.swift /Users/runner/work/claudebook/claudebook/ios/ClaudeBook/PaperTemplates.swift /Users/runner/work/claudebook/claudebook/ios/ClaudeBook/PencilDoubleTap.swift /Users/runner/work/claudebook/claudebook/ios/ClaudeBook/RoughPad.swift (in target 'ClaudeBook' from project 'ClaudeBook')
+
+SwiftCompile normal arm64 /Users/runner/work/claudebook/claudebook/ios/ClaudeBook/PageLayers.swift (in target 'ClaudeBook' from project 'ClaudeBook')
+    cd /Users/runner/work/claudebook/claudebook/ios
+    
+
+SwiftCompile normal arm64 /Users/runner/work/claudebook/claudebook/ios/ClaudeBook/PageManagement.swift (in target 'ClaudeBook' from project 'ClaudeBook')
+    cd /Users/runner/work/claudebook/claudebook/ios
+    
+
+SwiftCompile normal arm64 /Users/runner/work/claudebook/claudebook/ios/ClaudeBook/PageSync.swift (in target 'ClaudeBook' from project 'ClaudeBook')
+    cd /Users/runner/work/claudebook/claudebook/ios
+    
+
+SwiftCompile normal arm64 /Users/runner/work/claudebook/claudebook/ios/ClaudeBook/PaperPicker.swift (in target 'ClaudeBook' from project 'ClaudeBook')
+    cd /Users/runner/work/claudebook/claudebook/ios
+    
+
+SwiftCompile normal arm64 /Users/runner/work/claudebook/claudebook/ios/ClaudeBook/PaperTemplates.swift (in target 'ClaudeBook' from project 'ClaudeBook')
+    cd /Users/runner/work/claudebook/claudebook/ios
+    
+
+SwiftCompile normal arm64 /Users/runner/work/claudebook/claudebook/ios/ClaudeBook/PencilDoubleTap.swift (in target 'ClaudeBook' from project 'ClaudeBook')
+    cd /Users/runner/work/claudebook/claudebook/ios
+    
+
+SwiftCompile normal arm64 /Users/runner/work/claudebook/claudebook/ios/ClaudeBook/RoughPad.swift (in target 'ClaudeBook' from project 'ClaudeBook')
+    cd /Users/runner/work/claudebook/claudebook/ios
+    
+
+LinkAssetCatalog /Users/runner/work/claudebook/claudebook/ios/ClaudeBook/Assets.xcassets (in target 'ClaudeBook' from project 'ClaudeBook')
+    cd /Users/runner/work/claudebook/claudebook/ios
+    builtin-linkAssetCatalog --thinned /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBook.build/assetcatalog_output/thinned --thinned-dependencies /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBook.build/assetcatalog_dependencies_thinned --thinned-info-plist-content /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBook.build/assetcatalog_generated_info.plist_thinned --unthinned /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBook.build/assetcatalog_output/unthinned --unthinned-dependencies /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBook.build/assetcatalog_dependencies_unthinned --unthinned-info-plist-content /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBook.build/assetcatalog_generated_info.plist_unthinned --output /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Products/Debug-iphonesimulator/ClaudeBook.app --plist-output /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBook.build/assetcatalog_generated_info.plist
+note: Emplaced /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Products/Debug-iphonesimulator/ClaudeBook.app/AppIcon76x76@2x~ipad.png (in target 'ClaudeBook' from project 'ClaudeBook')
+note: Emplaced /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Products/Debug-iphonesimulator/ClaudeBook.app/Assets.car (in target 'ClaudeBook' from project 'ClaudeBook')
+note: Emplaced /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Products/Debug-iphonesimulator/ClaudeBook.app/AppIcon60x60@2x.png (in target 'ClaudeBook' from project 'ClaudeBook')
+
+SwiftDriverJobDiscovery normal arm64 Emitting module for ClaudeBook (in target 'ClaudeBook' from project 'ClaudeBook')
+
+SwiftDriver\ Compilation\ Requirements ClaudeBook normal arm64 com.apple.xcode.tools.swift.compiler (in target 'ClaudeBook' from project 'ClaudeBook')
+    cd /Users/runner/work/claudebook/claudebook/ios
+    builtin-Swift-Compilation-Requirements -- /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc -module-name ClaudeBook -Onone -enforce-exclusivity\=checked @/Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBook.build/Objects-normal/arm64/ClaudeBook.SwiftFileList -DDEBUG -enable-bare-slash-regex -enable-experimental-feature DebugDescriptionMacro -sdk /Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator18.5.sdk -target arm64-apple-ios17.0-simulator -g -module-cache-path /Users/runner/work/claudebook/claudebook/ios/test-build/ModuleCache.noindex -Xfrontend -serialize-debugging-options -enable-testing -index-store-path /Users/runner/work/claudebook/claudebook/ios/test-build/Index.noindex/DataStore -swift-version 5 -I /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Products/Debug-iphonesimulator -F /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Products/Debug-iphonesimulator -c -j3 -enable-batch-mode -incremental -Xcc -ivfsstatcache -Xcc /Users/runner/work/claudebook/claudebook/ios/test-build/SDKStatCaches.noindex/iphonesimulator18.5-22F76-96ae0914227b19deccb34b33ba7b5dea.sdkstatcache -output-file-map /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBook.build/Objects-normal/arm64/ClaudeBook-OutputFileMap.json -use-frontend-parseable-output -save-temps -no-color-diagnostics -serialize-diagnostics -emit-dependencies -emit-module -emit-module-path /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBook.build/Objects-normal/arm64/ClaudeBook.swiftmodule -validate-clang-modules-once -clang-build-session-file /Users/runner/work/claudebook/claudebook/ios/test-build/ModuleCache.noindex/Session.modulevalidation -Xcc -I/Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBook.build/swift-overrides.hmap -emit-const-values -Xfrontend -const-gather-protocols-file -Xfrontend /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBook.build/Objects-normal/arm64/ClaudeBook_const_extract_protocols.json -Xcc -iquote -Xcc /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBook.build/ClaudeBook-generated-files.hmap -Xcc -I/Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBook.build/ClaudeBook-own-target-headers.hmap -Xcc -I/Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBook.build/ClaudeBook-all-target-headers.hmap -Xcc -iquote -Xcc /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBook.build/ClaudeBook-project-headers.hmap -Xcc -I/Users/runner/work/claudebook/claudebook/ios/test-build/Build/Products/Debug-iphonesimulator/include -Xcc -I/Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBook.build/DerivedSources-normal/arm64 -Xcc -I/Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBook.build/DerivedSources/arm64 -Xcc -I/Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBook.build/DerivedSources -Xcc -DDEBUG\=1 -emit-objc-header -emit-objc-header-path /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBook.build/Objects-normal/arm64/ClaudeBook-Swift.h -working-directory /Users/runner/work/claudebook/claudebook/ios -experimental-emit-module-separately -disable-cmo
+
+ProcessInfoPlistFile /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Products/Debug-iphonesimulator/ClaudeBook.app/Info.plist /Users/runner/work/claudebook/claudebook/ios/ClaudeBook/Info.plist (in target 'ClaudeBook' from project 'ClaudeBook')
+    cd /Users/runner/work/claudebook/claudebook/ios
+    builtin-infoPlistUtility /Users/runner/work/claudebook/claudebook/ios/ClaudeBook/Info.plist -producttype com.apple.product-type.application -genpkginfo /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Products/Debug-iphonesimulator/ClaudeBook.app/PkgInfo -expandbuildsettings -format binary -platform iphonesimulator -additionalcontentfile /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBook.build/assetcatalog_generated_info.plist -o /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Products/Debug-iphonesimulator/ClaudeBook.app/Info.plist
+
+SwiftMergeGeneratedHeaders /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBook.build/DerivedSources/ClaudeBook-Swift.h /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBook.build/Objects-normal/arm64/ClaudeBook-Swift.h (in target 'ClaudeBook' from project 'ClaudeBook')
+    cd /Users/runner/work/claudebook/claudebook/ios
+    builtin-swiftHeaderTool -arch arm64 /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBook.build/Objects-normal/arm64/ClaudeBook-Swift.h -o /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBook.build/DerivedSources/ClaudeBook-Swift.h
+
+Copy /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Products/Debug-iphonesimulator/ClaudeBook.swiftmodule/arm64-apple-ios-simulator.swiftmodule /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBook.build/Objects-normal/arm64/ClaudeBook.swiftmodule (in target 'ClaudeBook' from project 'ClaudeBook')
+    cd /Users/runner/work/claudebook/claudebook/ios
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBook.build/Objects-normal/arm64/ClaudeBook.swiftmodule /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Products/Debug-iphonesimulator/ClaudeBook.swiftmodule/arm64-apple-ios-simulator.swiftmodule
+
+Copy /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Products/Debug-iphonesimulator/ClaudeBook.swiftmodule/arm64-apple-ios-simulator.swiftdoc /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBook.build/Objects-normal/arm64/ClaudeBook.swiftdoc (in target 'ClaudeBook' from project 'ClaudeBook')
+    cd /Users/runner/work/claudebook/claudebook/ios
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBook.build/Objects-normal/arm64/ClaudeBook.swiftdoc /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Products/Debug-iphonesimulator/ClaudeBook.swiftmodule/arm64-apple-ios-simulator.swiftdoc
+
+Copy /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Products/Debug-iphonesimulator/ClaudeBook.swiftmodule/arm64-apple-ios-simulator.abi.json /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBook.build/Objects-normal/arm64/ClaudeBook.abi.json (in target 'ClaudeBook' from project 'ClaudeBook')
+    cd /Users/runner/work/claudebook/claudebook/ios
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBook.build/Objects-normal/arm64/ClaudeBook.abi.json /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Products/Debug-iphonesimulator/ClaudeBook.swiftmodule/arm64-apple-ios-simulator.abi.json
+
+Copy /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Products/Debug-iphonesimulator/ClaudeBook.swiftmodule/Project/arm64-apple-ios-simulator.swiftsourceinfo /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBook.build/Objects-normal/arm64/ClaudeBook.swiftsourceinfo (in target 'ClaudeBook' from project 'ClaudeBook')
+    cd /Users/runner/work/claudebook/claudebook/ios
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBook.build/Objects-normal/arm64/ClaudeBook.swiftsourceinfo /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Products/Debug-iphonesimulator/ClaudeBook.swiftmodule/Project/arm64-apple-ios-simulator.swiftsourceinfo
+
+SwiftCompile normal arm64 Compiling\ ScribbleEraser.swift,\ ShapeSnapping.swift,\ Shapes.swift,\ Theme.swift,\ Views.swift,\ WebBlocks.swift,\ GeneratedAssetSymbols.swift /Users/runner/work/claudebook/claudebook/ios/ClaudeBook/ScribbleEraser.swift /Users/runner/work/claudebook/claudebook/ios/ClaudeBook/ShapeSnapping.swift /Users/runner/work/claudebook/claudebook/ios/ClaudeBook/Shapes.swift /Users/runner/work/claudebook/claudebook/ios/ClaudeBook/Theme.swift /Users/runner/work/claudebook/claudebook/ios/ClaudeBook/Views.swift /Users/runner/work/claudebook/claudebook/ios/ClaudeBook/WebBlocks.swift /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBook.build/DerivedSources/GeneratedAssetSymbols.swift (in target 'ClaudeBook' from project 'ClaudeBook')
+
+SwiftCompile normal arm64 /Users/runner/work/claudebook/claudebook/ios/ClaudeBook/ScribbleEraser.swift (in target 'ClaudeBook' from project 'ClaudeBook')
+    cd /Users/runner/work/claudebook/claudebook/ios
+    
+
+SwiftCompile normal arm64 /Users/runner/work/claudebook/claudebook/ios/ClaudeBook/ShapeSnapping.swift (in target 'ClaudeBook' from project 'ClaudeBook')
+    cd /Users/runner/work/claudebook/claudebook/ios
+    
+
+SwiftCompile normal arm64 /Users/runner/work/claudebook/claudebook/ios/ClaudeBook/Shapes.swift (in target 'ClaudeBook' from project 'ClaudeBook')
+    cd /Users/runner/work/claudebook/claudebook/ios
+    
+
+SwiftCompile normal arm64 /Users/runner/work/claudebook/claudebook/ios/ClaudeBook/Theme.swift (in target 'ClaudeBook' from project 'ClaudeBook')
+    cd /Users/runner/work/claudebook/claudebook/ios
+    
+
+SwiftCompile normal arm64 /Users/runner/work/claudebook/claudebook/ios/ClaudeBook/Views.swift (in target 'ClaudeBook' from project 'ClaudeBook')
+    cd /Users/runner/work/claudebook/claudebook/ios
+    
+
+SwiftCompile normal arm64 /Users/runner/work/claudebook/claudebook/ios/ClaudeBook/WebBlocks.swift (in target 'ClaudeBook' from project 'ClaudeBook')
+    cd /Users/runner/work/claudebook/claudebook/ios
+    
+
+SwiftCompile normal arm64 /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBook.build/DerivedSources/GeneratedAssetSymbols.swift (in target 'ClaudeBook' from project 'ClaudeBook')
+    cd /Users/runner/work/claudebook/claudebook/ios
+    
+
+SwiftDriverJobDiscovery normal arm64 Compiling ScribbleEraser.swift, ShapeSnapping.swift, Shapes.swift, Theme.swift, Views.swift, WebBlocks.swift, GeneratedAssetSymbols.swift (in target 'ClaudeBook' from project 'ClaudeBook')
+
+SwiftDriver ClaudeBookUITests normal arm64 com.apple.xcode.tools.swift.compiler (in target 'ClaudeBookUITests' from project 'ClaudeBook')
+    cd /Users/runner/work/claudebook/claudebook/ios
+    builtin-SwiftDriver -- /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc -module-name ClaudeBookUITests -Onone -enforce-exclusivity\=checked @/Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBookUITests.build/Objects-normal/arm64/ClaudeBookUITests.SwiftFileList -DDEBUG -module-alias Testing\=_Testing_Unavailable -plugin-path /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/host/plugins/testing -enable-bare-slash-regex -enable-experimental-feature DebugDescriptionMacro -sdk /Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator18.5.sdk -target arm64-apple-ios17.0-simulator -g -module-cache-path /Users/runner/work/claudebook/claudebook/ios/test-build/ModuleCache.noindex -Xfrontend -serialize-debugging-options -enable-testing -index-store-path /Users/runner/work/claudebook/claudebook/ios/test-build/Index.noindex/DataStore -swift-version 5 -I /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Products/Debug-iphonesimulator -I /Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib -F /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Products/Debug-iphonesimulator -F /Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Frameworks -F /Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator18.5.sdk/Developer/Library/Frameworks -parse-as-library -c -j3 -enable-batch-mode -incremental -Xcc -ivfsstatcache -Xcc /Users/runner/work/claudebook/claudebook/ios/test-build/SDKStatCaches.noindex/iphonesimulator18.5-22F76-96ae0914227b19deccb34b33ba7b5dea.sdkstatcache -output-file-map /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBookUITests.build/Objects-normal/arm64/ClaudeBookUITests-OutputFileMap.json -use-frontend-parseable-output -save-temps -no-color-diagnostics -serialize-diagnostics -emit-dependencies -emit-module -emit-module-path /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBookUITests.build/Objects-normal/arm64/ClaudeBookUITests.swiftmodule -validate-clang-modules-once -clang-build-session-file /Users/runner/work/claudebook/claudebook/ios/test-build/ModuleCache.noindex/Session.modulevalidation -Xcc -I/Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBookUITests.build/swift-overrides.hmap -emit-const-values -Xfrontend -const-gather-protocols-file -Xfrontend /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBookUITests.build/Objects-normal/arm64/ClaudeBookUITests_const_extract_protocols.json -Xcc -iquote -Xcc /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBookUITests.build/ClaudeBookUITests-generated-files.hmap -Xcc -I/Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBookUITests.build/ClaudeBookUITests-own-target-headers.hmap -Xcc -I/Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBookUITests.build/ClaudeBookUITests-all-target-headers.hmap -Xcc -iquote -Xcc /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBookUITests.build/ClaudeBookUITests-project-headers.hmap -Xcc -I/Users/runner/work/claudebook/claudebook/ios/test-build/Build/Products/Debug-iphonesimulator/include -Xcc -I/Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBookUITests.build/DerivedSources-normal/arm64 -Xcc -I/Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBookUITests.build/DerivedSources/arm64 -Xcc -I/Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBookUITests.build/DerivedSources -Xcc -DDEBUG\=1 -emit-objc-header -emit-objc-header-path /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBookUITests.build/Objects-normal/arm64/ClaudeBookUITests-Swift.h -working-directory /Users/runner/work/claudebook/claudebook/ios -experimental-emit-module-separately -disable-cmo
+
+SwiftDriver ClaudeBookTests normal arm64 com.apple.xcode.tools.swift.compiler (in target 'ClaudeBookTests' from project 'ClaudeBook')
+    cd /Users/runner/work/claudebook/claudebook/ios
+    builtin-SwiftDriver -- /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc -module-name ClaudeBookTests -Onone -enforce-exclusivity\=checked @/Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBookTests.build/Objects-normal/arm64/ClaudeBookTests.SwiftFileList -DDEBUG -plugin-path /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/host/plugins/testing -enable-bare-slash-regex -enable-experimental-feature DebugDescriptionMacro -sdk /Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator18.5.sdk -target arm64-apple-ios17.0-simulator -g -module-cache-path /Users/runner/work/claudebook/claudebook/ios/test-build/ModuleCache.noindex -Xfrontend -serialize-debugging-options -enable-testing -index-store-path /Users/runner/work/claudebook/claudebook/ios/test-build/Index.noindex/DataStore -swift-version 5 -I /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Products/Debug-iphonesimulator -I /Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib -F /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Products/Debug-iphonesimulator -F /Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Frameworks -F /Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator18.5.sdk/Developer/Library/Frameworks -c -j3 -enable-batch-mode -incremental -Xcc -ivfsstatcache -Xcc /Users/runner/work/claudebook/claudebook/ios/test-build/SDKStatCaches.noindex/iphonesimulator18.5-22F76-96ae0914227b19deccb34b33ba7b5dea.sdkstatcache -output-file-map /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBookTests.build/Objects-normal/arm64/ClaudeBookTests-OutputFileMap.json -use-frontend-parseable-output -save-temps -no-color-diagnostics -serialize-diagnostics -emit-dependencies -emit-module -emit-module-path /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBookTests.build/Objects-normal/arm64/ClaudeBookTests.swiftmodule -validate-clang-modules-once -clang-build-session-file /Users/runner/work/claudebook/claudebook/ios/test-build/ModuleCache.noindex/Session.modulevalidation -Xcc -I/Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBookTests.build/swift-overrides.hmap -emit-const-values -Xfrontend -const-gather-protocols-file -Xfrontend /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBookTests.build/Objects-normal/arm64/ClaudeBookTests_const_extract_protocols.json -Xcc -iquote -Xcc /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBookTests.build/ClaudeBookTests-generated-files.hmap -Xcc -I/Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBookTests.build/ClaudeBookTests-own-target-headers.hmap -Xcc -I/Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBookTests.build/ClaudeBookTests-all-target-headers.hmap -Xcc -iquote -Xcc /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBookTests.build/ClaudeBookTests-project-headers.hmap -Xcc -I/Users/runner/work/claudebook/claudebook/ios/test-build/Build/Products/Debug-iphonesimulator/include -Xcc -I/Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBookTests.build/DerivedSources-normal/arm64 -Xcc -I/Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBookTests.build/DerivedSources/arm64 -Xcc -I/Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBookTests.build/DerivedSources -Xcc -DDEBUG\=1 -emit-objc-header -emit-objc-header-path /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBookTests.build/Objects-normal/arm64/ClaudeBookTests-Swift.h -working-directory /Users/runner/work/claudebook/claudebook/ios -experimental-emit-module-separately -disable-cmo
+
+SwiftEmitModule normal arm64 Emitting\ module\ for\ ClaudeBookUITests (in target 'ClaudeBookUITests' from project 'ClaudeBook')
+
+SwiftCompile normal arm64 /Users/runner/work/claudebook/claudebook/ios/ClaudeBookUITests/StudyFlowTests.swift (in target 'ClaudeBookUITests' from project 'ClaudeBook')
+    cd /Users/runner/work/claudebook/claudebook/ios
+    
+
+SwiftEmitModule normal arm64 Emitting\ module\ for\ ClaudeBookTests (in target 'ClaudeBookTests' from project 'ClaudeBook')
+
+EmitSwiftModule normal arm64 (in target 'ClaudeBookTests' from project 'ClaudeBook')
+    cd /Users/runner/work/claudebook/claudebook/ios
+    
+
+SwiftDriverJobDiscovery normal arm64 Compiling PageLayers.swift, PageManagement.swift, PageSync.swift, PaperPicker.swift, PaperTemplates.swift, PencilDoubleTap.swift, RoughPad.swift (in target 'ClaudeBook' from project 'ClaudeBook')
+
+SwiftCompile normal arm64 Compiling\ StudyFlowTests.swift /Users/runner/work/claudebook/claudebook/ios/ClaudeBookUITests/StudyFlowTests.swift (in target 'ClaudeBookUITests' from project 'ClaudeBook')
+
+SwiftCompile normal arm64 /Users/runner/work/claudebook/claudebook/ios/ClaudeBookUITests/StudyFlowTests.swift (in target 'ClaudeBookUITests' from project 'ClaudeBook')
+    cd /Users/runner/work/claudebook/claudebook/ios
+    
+
+SwiftDriverJobDiscovery normal arm64 Emitting module for ClaudeBookUITests (in target 'ClaudeBookUITests' from project 'ClaudeBook')
+
+SwiftDriver\ Compilation\ Requirements ClaudeBookUITests normal arm64 com.apple.xcode.tools.swift.compiler (in target 'ClaudeBookUITests' from project 'ClaudeBook')
+    cd /Users/runner/work/claudebook/claudebook/ios
+    builtin-Swift-Compilation-Requirements -- /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc -module-name ClaudeBookUITests -Onone -enforce-exclusivity\=checked @/Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBookUITests.build/Objects-normal/arm64/ClaudeBookUITests.SwiftFileList -DDEBUG -module-alias Testing\=_Testing_Unavailable -plugin-path /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/host/plugins/testing -enable-bare-slash-regex -enable-experimental-feature DebugDescriptionMacro -sdk /Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator18.5.sdk -target arm64-apple-ios17.0-simulator -g -module-cache-path /Users/runner/work/claudebook/claudebook/ios/test-build/ModuleCache.noindex -Xfrontend -serialize-debugging-options -enable-testing -index-store-path /Users/runner/work/claudebook/claudebook/ios/test-build/Index.noindex/DataStore -swift-version 5 -I /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Products/Debug-iphonesimulator -I /Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib -F /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Products/Debug-iphonesimulator -F /Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Frameworks -F /Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator18.5.sdk/Developer/Library/Frameworks -parse-as-library -c -j3 -enable-batch-mode -incremental -Xcc -ivfsstatcache -Xcc /Users/runner/work/claudebook/claudebook/ios/test-build/SDKStatCaches.noindex/iphonesimulator18.5-22F76-96ae0914227b19deccb34b33ba7b5dea.sdkstatcache -output-file-map /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBookUITests.build/Objects-normal/arm64/ClaudeBookUITests-OutputFileMap.json -use-frontend-parseable-output -save-temps -no-color-diagnostics -serialize-diagnostics -emit-dependencies -emit-module -emit-module-path /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBookUITests.build/Objects-normal/arm64/ClaudeBookUITests.swiftmodule -validate-clang-modules-once -clang-build-session-file /Users/runner/work/claudebook/claudebook/ios/test-build/ModuleCache.noindex/Session.modulevalidation -Xcc -I/Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBookUITests.build/swift-overrides.hmap -emit-const-values -Xfrontend -const-gather-protocols-file -Xfrontend /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBookUITests.build/Objects-normal/arm64/ClaudeBookUITests_const_extract_protocols.json -Xcc -iquote -Xcc /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBookUITests.build/ClaudeBookUITests-generated-files.hmap -Xcc -I/Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBookUITests.build/ClaudeBookUITests-own-target-headers.hmap -Xcc -I/Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBookUITests.build/ClaudeBookUITests-all-target-headers.hmap -Xcc -iquote -Xcc /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBookUITests.build/ClaudeBookUITests-project-headers.hmap -Xcc -I/Users/runner/work/claudebook/claudebook/ios/test-build/Build/Products/Debug-iphonesimulator/include -Xcc -I/Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBookUITests.build/DerivedSources-normal/arm64 -Xcc -I/Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBookUITests.build/DerivedSources/arm64 -Xcc -I/Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBookUITests.build/DerivedSources -Xcc -DDEBUG\=1 -emit-objc-header -emit-objc-header-path /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBookUITests.build/Objects-normal/arm64/ClaudeBookUITests-Swift.h -working-directory /Users/runner/work/claudebook/claudebook/ios -experimental-emit-module-separately -disable-cmo
+
+SwiftDriverJobDiscovery normal arm64 Emitting module for ClaudeBookTests (in target 'ClaudeBookTests' from project 'ClaudeBook')
+
+SwiftCompile normal arm64 Compiling\ NotebookLayoutTests.swift,\ PDFExportTests.swift /Users/runner/work/claudebook/claudebook/ios/ClaudeBookTests/NotebookLayoutTests.swift /Users/runner/work/claudebook/claudebook/ios/ClaudeBookTests/PDFExportTests.swift (in target 'ClaudeBookTests' from project 'ClaudeBook')
+Failed frontend command:
+/Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-frontend -frontend -c -primary-file /Users/runner/work/claudebook/claudebook/ios/ClaudeBookTests/NotebookLayoutTests.swift -primary-file /Users/runner/work/claudebook/claudebook/ios/ClaudeBookTests/PDFExportTests.swift /Users/runner/work/claudebook/claudebook/ios/ClaudeBookTests/PencilFeaturesTests.swift /Users/runner/work/claudebook/claudebook/ios/ClaudeBookTests/ShapeRecognizerTests.swift -emit-dependencies-path /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBookTests.build/Objects-normal/arm64/NotebookLayoutTests.d -emit-const-values-path /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBookTests.build/Objects-normal/arm64/NotebookLayoutTests.swiftconstvalues -emit-reference-dependencies-path /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBookTests.build/Objects-normal/arm64/NotebookLayoutTests.swiftdeps -serialize-diagnostics-path /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBookTests.build/Objects-normal/arm64/NotebookLayoutTests.dia -emit-dependencies-path /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBookTests.build/Objects-normal/arm64/PDFExportTests.d -emit-const-values-path /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBookTests.build/Objects-normal/arm64/PDFExportTests.swiftconstvalues -emit-reference-dependencies-path /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBookTests.build/Objects-normal/arm64/PDFExportTests.swiftdeps -serialize-diagnostics-path /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBookTests.build/Objects-normal/arm64/PDFExportTests.dia -target arm64-apple-ios17.0-simulator -Xllvm -aarch64-use-tbi -enable-objc-interop -sdk /Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator18.5.sdk -I /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Products/Debug-iphonesimulator -I /Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib -F /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Products/Debug-iphonesimulator -F /Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Frameworks -F /Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator18.5.sdk/Developer/Library/Frameworks -no-color-diagnostics -enable-testing -g -debug-info-format\=dwarf -dwarf-version\=4 -module-cache-path /Users/runner/work/claudebook/claudebook/ios/test-build/ModuleCache.noindex -swift-version 5 -enforce-exclusivity\=checked -Onone -D DEBUG -serialize-debugging-options -const-gather-protocols-file /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBookTests.build/Objects-normal/arm64/ClaudeBookTests_const_extract_protocols.json -enable-experimental-feature DebugDescriptionMacro -enable-bare-slash-regex -empty-abi-descriptor -plugin-path /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/host/plugins/testing -validate-clang-modules-once -clang-build-session-file /Users/runner/work/claudebook/claudebook/ios/test-build/ModuleCache.noindex/Session.modulevalidation -Xcc -working-directory -Xcc /Users/runner/work/claudebook/claudebook/ios -resource-dir /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift -enable-anonymous-context-mangled-names -file-compilation-dir /Users/runner/work/claudebook/claudebook/ios -Xcc -ivfsstatcache -Xcc /Users/runner/work/claudebook/claudebook/ios/test-build/SDKStatCaches.noindex/iphonesimulator18.5-22F76-96ae0914227b19deccb34b33ba7b5dea.sdkstatcache -Xcc -I/Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBookTests.build/swift-overrides.hmap -Xcc -iquote -Xcc /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBookTests.build/ClaudeBookTests-generated-files.hmap -Xcc -I/Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBookTests.build/ClaudeBookTests-own-target-headers.hmap -Xcc -I/Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBookTests.build/ClaudeBookTests-all-target-headers.hmap -Xcc -iquote -Xcc /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBookTests.build/ClaudeBookTests-project-headers.hmap -Xcc -I/Users/runner/work/claudebook/claudebook/ios/test-build/Build/Products/Debug-iphonesimulator/include -Xcc -I/Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBookTests.build/DerivedSources-normal/arm64 -Xcc -I/Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBookTests.build/DerivedSources/arm64 -Xcc -I/Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBookTests.build/DerivedSources -Xcc -DDEBUG\=1 -module-name ClaudeBookTests -frontend-parseable-output -disable-clang-spi -target-sdk-version 18.5 -target-sdk-name iphonesimulator18.5 -external-plugin-path /Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/usr/lib/swift/host/plugins\#/Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/usr/bin/swift-plugin-server -external-plugin-path /Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/usr/local/lib/swift/host/plugins\#/Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/usr/bin/swift-plugin-server -in-process-plugin-server-path /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/host/libSwiftInProcPluginServer.dylib -plugin-path /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/host/plugins -plugin-path /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/local/lib/swift/host/plugins -o /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBookTests.build/Objects-normal/arm64/NotebookLayoutTests.o -o /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBookTests.build/Objects-normal/arm64/PDFExportTests.o -index-unit-output-path /ClaudeBook.build/Debug-iphonesimulator/ClaudeBookTests.build/Objects-normal/arm64/NotebookLayoutTests.o -index-unit-output-path /ClaudeBook.build/Debug-iphonesimulator/ClaudeBookTests.build/Objects-normal/arm64/PDFExportTests.o -index-store-path /Users/runner/work/claudebook/claudebook/ios/test-build/Index.noindex/DataStore -index-system-modules
+
+SwiftCompile normal arm64 /Users/runner/work/claudebook/claudebook/ios/ClaudeBookTests/NotebookLayoutTests.swift (in target 'ClaudeBookTests' from project 'ClaudeBook')
+    cd /Users/runner/work/claudebook/claudebook/ios
+    
+/Users/runner/work/claudebook/claudebook/ios/ClaudeBookTests/NotebookLayoutTests.swift:60:43: warning: capture of 'previous' with non-sendable type 'PKDrawing' in a '@Sendable' closure
+                Self.applyUndoableDrawing(previous, to: target)
+                                          ^
+PencilKit.PKDrawing:2:15: note: struct 'PKDrawing' does not conform to the 'Sendable' protocol
+public struct PKDrawing {
+              ^
+/Users/runner/work/claudebook/claudebook/ios/ClaudeBookTests/NotebookLayoutTests.swift:3:1: warning: add '@preconcurrency' to suppress 'Sendable'-related warnings from module 'PencilKit'
+import PencilKit
+^
+@preconcurrency 
+
+SwiftCompile normal arm64 /Users/runner/work/claudebook/claudebook/ios/ClaudeBookTests/PDFExportTests.swift (in target 'ClaudeBookTests' from project 'ClaudeBook')
+    cd /Users/runner/work/claudebook/claudebook/ios
+    
+/Users/runner/work/claudebook/claudebook/ios/ClaudeBookTests/PDFExportTests.swift:67:93: error: expected ',' separator
+            from: Data(#"{"id":"c1","type":"rect","x":200,"y":200,"w":240,"h":240,"color":"#E5484D","fill":"#E5484D"}"#.utf8)
+                                                                                            ^
+                                                                                            ,
+/Users/runner/work/claudebook/claudebook/ios/ClaudeBookTests/PDFExportTests.swift:67:93: error: cannot find 'E5484D' in scope
+            from: Data(#"{"id":"c1","type":"rect","x":200,"y":200,"w":240,"h":240,"color":"#E5484D","fill":"#E5484D"}"#.utf8)
+                                                                                            ^~~~~~
+/Users/runner/work/claudebook/claudebook/ios/ClaudeBookTests/PDFExportTests.swift:67:23: error: missing argument labels 'bytes:count:' in call
+            from: Data(#"{"id":"c1","type":"rect","x":200,"y":200,"w":240,"h":240,"color":"#E5484D","fill":"#E5484D"}"#.utf8)
+                      ^
+                       bytes:                                                               count: 
+
+SwiftMergeGeneratedHeaders /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBookUITests.build/DerivedSources/ClaudeBookUITests-Swift.h /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBookUITests.build/Objects-normal/arm64/ClaudeBookUITests-Swift.h (in target 'ClaudeBookUITests' from project 'ClaudeBook')
+    cd /Users/runner/work/claudebook/claudebook/ios
+    builtin-swiftHeaderTool -arch arm64 /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBookUITests.build/Objects-normal/arm64/ClaudeBookUITests-Swift.h -o /Users/runner/work/claudebook/claudebook/ios/test-build/Build/Intermediates.noindex/ClaudeBook.build/Debug-iphonesimulator/ClaudeBookUITests.build/DerivedSources/ClaudeBookUITests-Swift.h
+
+
+Test session results, code coverage, and logs:
+	/Users/runner/work/claudebook/claudebook/ios/TestResults.xcresult
+
+Testing failed:
+	Expected ',' separator
+	Cannot find 'E5484D' in scope
+	Missing argument labels 'bytes:count:' in call
+	Testing cancelled because the build failed.
+
+** TEST FAILED **
+
+
+The following build commands failed:
+	SwiftCompile normal arm64 Compiling\ NotebookLayoutTests.swift,\ PDFExportTests.swift /Users/runner/work/claudebook/claudebook/ios/ClaudeBookTests/NotebookLayoutTests.swift /Users/runner/work/claudebook/claudebook/ios/ClaudeBookTests/PDFExportTests.swift (in target 'ClaudeBookTests' from project 'ClaudeBook')
+	SwiftCompile normal arm64 /Users/runner/work/claudebook/claudebook/ios/ClaudeBookTests/PDFExportTests.swift (in target 'ClaudeBookTests' from project 'ClaudeBook')
+	Testing project ClaudeBook with scheme ClaudeBook
+(3 failures)
