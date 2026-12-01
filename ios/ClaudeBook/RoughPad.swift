@@ -311,7 +311,7 @@ final class RoughCanvasHost: UIView, PKCanvasViewDelegate {
         canvas.isOpaque = false
         canvas.delegate = self
         canvas.drawingPolicy = controller.canvas.drawingPolicy
-        canvas.tool = controller.canvas.tool
+        canvas.tool = controller.trackedTool
         canvas.showsHorizontalScrollIndicator = false
         canvas.alwaysBounceVertical = true
         canvas.bouncesZoom = false
