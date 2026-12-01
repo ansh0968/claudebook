@@ -9,6 +9,15 @@ enum PageGeometry {
     static let rect = CGRect(origin: .zero, size: size)
 }
 
+/// Rough work sheets use a tall 500x1600 coordinate space independent of the 1000x1414 main page.
+enum RoughGeometry {
+    static let width: CGFloat = 500
+    static let height: CGFloat = 1600
+    static let size = CGSize(width: width, height: height)
+    static let rect = CGRect(origin: .zero, size: size)
+    static let fullRegion = PageRegion(x: 0, y: 0, w: Double(width), h: Double(height))
+}
+
 enum PageBackground: String, Codable, CaseIterable {
     case blank, lined, grid, dotted, lines_full, lined_narrow, lined_wide, lined_margin, grid_small, grid_large, graph, dotted_large, isometric, hex, cornell, music, handwriting, two_column
 }
@@ -35,13 +44,21 @@ struct PageRegion: Codable, Hashable {
     var h: Double
 }
 
+struct RoughDoubt: Codable, Hashable {
+    var sheetNumber: Int
+    var region: PageRegion
+    var textBoxes: [TextBox]
+}
+
 struct Doubt: Codable, Identifiable, Hashable {
     var id: String
     var pageId: String
     var region: PageRegion
+    var rough: RoughDoubt? = nil
     var createdAt: String
     var resolvedAt: String?
     var isOpen: Bool { resolvedAt == nil }
+    var isRough: Bool { rough != nil }
 }
 
 /// One thing Claude drew. Mirrors the server's item union with optional fields.

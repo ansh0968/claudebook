@@ -248,20 +248,59 @@ enum PageSnapshot {
         return data
     }
 
+    /// Rough sheet snapshot at 500x1600 (@2x), clipping user ink to `clip` when a sub-region is selected
+    /// so private scribbles elsewhere on the sheet never leave the iPad.
+    static func roughPng(drawing: PKDrawing, clip: CGRect? = nil) -> Data {
+        let bounds = RoughGeometry.rect
+        let visibleClip = clip?.intersection(bounds)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 2
+        var data = Data()
+        UITraitCollection(userInterfaceStyle: .light).performAsCurrent {
+            let image = UIGraphicsImageRenderer(size: RoughGeometry.size, format: format).image { ctx in
+                UIColor.white.setFill()
+                UIRectFill(bounds)
+                RoughPaperView.drawDots(in: ctx.cgContext, size: RoughGeometry.size, dotColor: UIColor(hex: "#D9D3C4"))
+                if let visibleClip {
+                    guard !visibleClip.isNull, !visibleClip.isEmpty else { return }
+                    ctx.cgContext.saveGState()
+                    ctx.cgContext.clip(to: visibleClip)
+                    drawing.image(from: bounds, scale: 2).draw(in: bounds)
+                    ctx.cgContext.restoreGState()
+                } else {
+                    drawing.image(from: bounds, scale: 2).draw(in: bounds)
+                }
+            }
+            data = image.pngData() ?? Data()
+        }
+        return data
+    }
+
     /// On-device handwriting recognition. Runs on ink alone so ruled lines don't confuse Vision.
-    static func recognizeText(drawing: PKDrawing) async -> [TextBox] {
+    static func recognizeText(drawing: PKDrawing, size: CGSize = PageGeometry.size, clip: CGRect? = nil) async -> [TextBox] {
         guard !drawing.strokes.isEmpty else { return [] }
+        let bounds = CGRect(origin: .zero, size: size)
+        let visibleClip = clip?.intersection(bounds)
+        if let visibleClip, visibleClip.isNull || visibleClip.isEmpty { return [] }
         let format = UIGraphicsImageRendererFormat()
         format.scale = 2
         var image: UIImage?
         UITraitCollection(userInterfaceStyle: .light).performAsCurrent {
-            image = UIGraphicsImageRenderer(size: PageGeometry.size, format: format).image { _ in
+            image = UIGraphicsImageRenderer(size: size, format: format).image { ctx in
                 UIColor.white.setFill()
-                UIRectFill(PageGeometry.rect)
-                drawing.image(from: PageGeometry.rect, scale: 2).draw(in: PageGeometry.rect)
+                UIRectFill(bounds)
+                if let visibleClip {
+                    ctx.cgContext.saveGState()
+                    ctx.cgContext.clip(to: visibleClip)
+                    drawing.image(from: bounds, scale: 2).draw(in: bounds)
+                    ctx.cgContext.restoreGState()
+                } else {
+                    drawing.image(from: bounds, scale: 2).draw(in: bounds)
+                }
             }
         }
         guard let cg = image?.cgImage else { return [] }
+        let width = Double(size.width), height = Double(size.height)
         return await Task.detached(priority: .userInitiated) {
             let request = VNRecognizeTextRequest()
             request.recognitionLevel = .accurate
@@ -274,10 +313,10 @@ enum PageSnapshot {
                 // Vision boxes are normalized with the origin at the bottom left.
                 let b = o.boundingBox
                 return TextBox(text: best.string,
-                               x: b.minX * PageGeometry.width,
-                               y: (1 - b.maxY) * PageGeometry.height,
-                               w: b.width * PageGeometry.width,
-                               h: b.height * PageGeometry.height,
+                               x: Double(b.minX) * width,
+                               y: Double(1 - b.maxY) * height,
+                               w: Double(b.width) * width,
+                               h: Double(b.height) * height,
                                alts: candidates.map { $0.string },
                                confidence: Double(best.confidence))
             }

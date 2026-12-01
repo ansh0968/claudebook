@@ -337,6 +337,13 @@ struct PageGrid: View {
                     notebookId: notebook.id,
                     afterPage: afterPage
                 )
+                // A server without positional import ignores notebookId and makes a separate notebook;
+                // don't swap that into this grid, just tell the user where it went.
+                guard updated.id == notebook.id else {
+                    self.error = "Imported as a separate notebook (the server needs updating to insert pages here)"
+                    onFailure()
+                    return
+                }
                 let imported = updated.pages.filter { !previousIds.contains($0.id) }
                 if let file = imported.first?.pdf?.file {
                     PDFCache.store(data, file: file)

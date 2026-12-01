@@ -173,6 +173,77 @@ final class StudyFlowTests: XCTestCase {
     }
 
     @MainActor
+    func testRoughDrawerStaysAvailableDuringAskClaudeAndAttachesCroppedRoughSnapshot() async throws {
+        let notebook: SmokeNotebook = try await api.request("notebooks", method: "POST", body: ["title": "Rough doubt flow", "pages": 1])
+        let page = try XCTUnwrap(notebook.pages.first)
+        try await api.setView(notebook: notebook.id, page: page.id)
+        let app = launch(extra: ["CLAUDEBOOK_TEST_FINGER_INK": "1"])
+        defer { app.terminate() }
+        try requireReady(app.buttons["editor.askClaude"])
+        let open = app.buttons["editor.rough"]
+        try requireReady(open)
+        open.tap()
+        let panel = app.otherElements["rough.panel"]
+        XCTAssertTrue(panel.waitForExistence(timeout: 5), "The rough drawer should open")
+        try await Task.sleep(for: .seconds(0.8))
+
+        // Starting main-page question selection must keep RoughDrawer open rather than hiding it.
+        app.buttons["editor.askClaude"].tap()
+        XCTAssertTrue(panel.exists, "RoughDrawer should remain available when starting question selection")
+
+        // Cancel main-page selection so we can scribble private work on Sheet 1 and shared work on Sheet 2.
+        app.buttons["editor.askClaude"].tap()
+        let sheet1Start = panel.coordinate(withNormalizedOffset: CGVector(dx: 0.25, dy: 0.32))
+        sheet1Start.press(forDuration: 0.05, thenDragTo: panel.coordinate(withNormalizedOffset: CGVector(dx: 0.72, dy: 0.38)))
+
+        let add = app.buttons["rough.add"]
+        try requireReady(add, timeout: 3)
+        add.tap()
+        XCTAssertTrue(app.buttons["rough.sheet.2"].waitForExistence(timeout: 3))
+        let sheet2Start = panel.coordinate(withNormalizedOffset: CGVector(dx: 0.28, dy: 0.36))
+        sheet2Start.press(forDuration: 0.05, thenDragTo: panel.coordinate(withNormalizedOffset: CGVector(dx: 0.74, dy: 0.48)))
+
+        let askRough = app.buttons["rough.askClaude"]
+        try requireReady(askRough, timeout: 3)
+        askRough.tap()
+        let selection = app.buttons["rough.selection"]
+        try requireReady(selection, timeout: 5)
+        XCTAssertTrue(app.buttons["rough.attachFullSheet"].exists, "Full sheet option should appear during rough selection")
+
+        selection.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.25))
+            .press(forDuration: 0.1, thenDragTo: selection.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.55)))
+        guard app.staticTexts["Question marked from Rough sheet 2. In Claude, say “check my doubts.”"].waitForExistence(timeout: 10) else {
+            XCTFail("Rough sheet question confirmation did not appear")
+            throw SmokeError.notReady
+        }
+        saveScreenshot("24-rough-doubt-attached")
+
+        let saved: SmokeDoubt = try await eventually {
+            let current: SmokeNotebook = try await self.api.request("notebooks/\(notebook.id)")
+            return current.pages.first?.doubts?.first { $0.rough != nil }
+        }
+        XCTAssertEqual(saved.pageId, page.id)
+        XCTAssertEqual(saved.rough?.sheetNumber, 2)
+        let roughRegion = try XCTUnwrap(saved.rough?.region)
+        XCTAssertEqual(roughRegion.x, 75, accuracy: 20)
+        XCTAssertEqual(roughRegion.w, 350, accuracy: 25)
+        XCTAssertGreaterThanOrEqual(roughRegion.y, 0)
+        XCTAssertLessThanOrEqual(roughRegion.y + roughRegion.h, 1600)
+
+        let hasRoughPng = try await api.exists("pages/\(page.id)/doubts/\(saved.id)/rough.png")
+        XCTAssertTrue(hasRoughPng, "Uploaded rough doubt snapshot should exist on server")
+
+        // Main page and unshared Rough sheet 1 must produce zero background page-ink sync traffic.
+        let afterNb: SmokeNotebook = try await api.request("notebooks/\(notebook.id)")
+        let afterPage = try XCTUnwrap(afterNb.pages.first)
+        XCTAssertEqual(afterPage.snapshotVersion ?? 0, 0)
+        let hasMainDrawing = try await api.exists("pages/\(page.id)/drawing")
+        XCTAssertFalse(hasMainDrawing, "Rough sheet doubts must not trigger main-page drawing uploads")
+
+        let _: SmokeOK = try await api.request("notebooks/\(notebook.id)", method: "DELETE")
+    }
+
+    @MainActor
     func testHintChipOpensAPadThatHidesAgain() async throws {
         let notebook = try await fixture()
         let page = try XCTUnwrap(notebook.pages.first)
@@ -678,7 +749,8 @@ private struct SmokeNotebook: Decodable { var id: String; var title: String; var
 private struct SmokeFolder: Decodable { var id: String; var name: String }
 private struct SmokePage: Decodable { var id: String; var background: String?; var paper: String?; var snapshotVersion: Int?; var paperSnapshotStale: Bool?; var claudeLayer: [SmokeItem]; var doubts: [SmokeDoubt]? }
 private struct SmokeItem: Decodable { var id: String; var type: String; var text: String?; var revealed: Bool?; var poster: String?; var logs: [String]? }
-private struct SmokeDoubt: Decodable { var id: String; var pageId: String; var region: SmokeRegion }
+private struct SmokeDoubt: Decodable { var id: String; var pageId: String; var region: SmokeRegion; var rough: SmokeRoughDoubt? }
+private struct SmokeRoughDoubt: Decodable { var sheetNumber: Int; var region: SmokeRegion }
 private struct SmokeRegion: Decodable { var x: Double; var y: Double; var w: Double; var h: Double }
 private struct SmokeOK: Decodable { var ok: Bool }
 private struct SmokePaperUpdate: Decodable { var pages: [SmokePage] }

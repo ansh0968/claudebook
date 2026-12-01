@@ -5,25 +5,166 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ClaudeBook Viewer</title>
 <style>
-  :root { --bg: #f4f1ec; --panel: #fff; --ink: #1f1d1a; --muted: #77716a; --accent: #d97757; --line: #e4dfd7; }
-  @media (prefers-color-scheme: dark) { :root { --bg: #1b1a18; --panel: #262420; --ink: #f1ede6; --muted: #a39d94; --line: #3a3732; } }
+  :root {
+    --bg: #f6f3ed;
+    --panel: #ffffff;
+    --drawer: #faf8f5;
+    --drawer-head: #f8f5ef;
+    --ink: #1f1d1a;
+    --muted: #77716a;
+    --accent: #c8653f;
+    --accent-soft: #fbece5;
+    --banner-bg: #fef3c7;
+    --banner-line: #f3d999;
+    --line: #e4dfd7;
+    --dot: #d5cdc1;
+    --ok-bg: #ecfdf5;
+    --ok-ink: #047857;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1b1a18;
+      --panel: #262420;
+      --drawer: #22201d;
+      --drawer-head: #292723;
+      --ink: #f1ede6;
+      --muted: #a39d94;
+      --accent: #e07c56;
+      --accent-soft: #3b2a22;
+      --banner-bg: #362c1c;
+      --banner-line: #544326;
+      --line: #3a3732;
+      --dot: #46423c;
+      --ok-bg: #173328;
+      --ok-ink: #6ee7b7;
+    }
+  }
   * { box-sizing: border-box; }
-  body { margin: 0; font: 15px/1.4 system-ui, sans-serif; background: var(--bg); color: var(--ink); }
-  header { display: flex; gap: 12px; align-items: center; padding: 12px 16px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
-  header h1 { font-size: 17px; margin: 0; }
-  select, button { font: inherit; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); }
+  body { margin: 0; font: 15px/1.4 system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--ink); min-height: 100vh; display: flex; flex-direction: column; }
+  header { display: flex; gap: 12px; align-items: center; padding: 10px 16px; border-bottom: 1px solid var(--line); flex-wrap: wrap; background: var(--bg); }
+  header h1 { font-size: 17px; margin: 0; letter-spacing: -0.01em; }
+  select, button { font: inherit; font-size: 13px; padding: 6px 11px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); cursor: pointer; }
   button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
-  #status { margin-left: auto; color: var(--muted); font-size: 13px; }
-  main { display: flex; gap: 16px; padding: 16px; }
+  .rough-pill {
+    display: inline-flex; align-items: center; gap: 7px;
+    padding: 5px 12px; border-radius: 999px;
+    background: var(--accent-soft); color: var(--accent);
+    border: 1px solid color-mix(in srgb, var(--accent) 42%, transparent);
+    font-size: 12.5px; font-weight: 600;
+  }
+  .rough-pill[hidden] { display: none; }
+  .rough-pill[aria-expanded="true"] { box-shadow: 0 0 0 1.5px var(--accent) inset; }
+  .rough-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
+  .rough-pill.has-open .rough-dot { animation: pulse 1.8s ease-in-out infinite; }
+  @keyframes pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: .45; transform: scale(.82); } }
+  #status { margin-left: auto; color: var(--muted); font-size: 13px; font-family: ui-monospace, monospace; display: inline-flex; align-items: center; gap: 6px; }
+  #status::after { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+  #status.live::after { background: #10b981; }
+  main { flex: 1; display: flex; gap: 16px; padding: 16px; align-items: flex-start; }
   #pages { width: 120px; flex: none; display: flex; flex-direction: column; gap: 8px; }
-  #pages button { text-align: left; }
-  #pages button.open { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent) inset; }
+  #pages button { text-align: left; display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+  #pages button.open { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent) inset; font-weight: 600; }
+  .page-rough-count {
+    font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 999px;
+    background: var(--accent-soft); color: var(--accent);
+  }
   #stage { flex: 1; min-width: 0; }
   #sheet { position: relative; max-width: 800px; margin: 0 auto; }
   #blocks { position: absolute; inset: 0; pointer-events: none; }
   #blocks iframe { position: absolute; border: 0; transform-origin: top left; pointer-events: auto; }
-  #stage img { width: 100%; max-width: 800px; display: block; margin: 0 auto; background: #fff; border-radius: 6px; box-shadow: 0 2px 12px rgb(0 0 0 / .12); }
-  @media (max-width: 600px) { main { flex-direction: column; } #pages { width: auto; flex-direction: row; overflow-x: auto; } }
+  #stage img { width: 100%; max-width: 800px; display: block; margin: 0 auto; background: #fff; border-radius: 8px; box-shadow: 0 4px 20px rgb(0 0 0 / .08); }
+  #rough-panel {
+    width: 360px; flex: none;
+    background: var(--drawer);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    box-shadow: 0 6px 24px rgb(0 0 0 / .08);
+    overflow: hidden;
+    display: flex; flex-direction: column;
+    max-height: calc(100vh - 88px);
+    position: sticky; top: 16px;
+  }
+  #rough-panel[hidden] { display: none; }
+  .rough-header {
+    padding: 10px 14px;
+    background: var(--drawer-head);
+    border-bottom: 1px solid var(--line);
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  }
+  .rough-header h2 { margin: 0; font-size: 13px; font-weight: 650; }
+  .rough-subtitle { margin: 1px 0 0; font-size: 11px; color: var(--muted); font-family: ui-monospace, monospace; }
+  .icon-btn { padding: 4px 8px; border-radius: 6px; border: 1px solid transparent; background: transparent; color: var(--muted); font-size: 14px; line-height: 1; }
+  .icon-btn:hover { background: var(--panel); border-color: var(--line); color: var(--ink); }
+  .rough-banner {
+    padding: 7px 14px;
+    background: var(--banner-bg);
+    border-bottom: 1px solid var(--banner-line);
+    display: flex; align-items: center; gap: 8px;
+    font-size: 12px; font-weight: 500;
+  }
+  .rough-spark {
+    width: 15px; height: 15px; border-radius: 4px;
+    background: var(--accent); color: #fff;
+    display: inline-flex; align-items: center; justify-content: center;
+    font-size: 10px; font-weight: 700; flex: none;
+  }
+  #rough-list {
+    padding: 16px 14px;
+    overflow-y: auto;
+    display: flex; flex-direction: column; gap: 16px;
+    background-image: radial-gradient(var(--dot) 1.1px, transparent 1.1px);
+    background-size: 16px 16px;
+  }
+  .rough-card {
+    position: relative;
+    padding: 14px 10px 10px;
+    border-radius: 10px;
+    border: 2px dashed var(--accent);
+    background: color-mix(in srgb, var(--accent-soft) 35%, var(--panel));
+  }
+  .rough-card.resolved {
+    border-style: solid;
+    border-width: 1px;
+    border-color: var(--line);
+    background: var(--panel);
+  }
+  .rough-chip-row {
+    position: absolute; top: -11px; left: 10px; right: 10px;
+    display: flex; align-items: center; justify-content: space-between; gap: 6px;
+  }
+  .rough-chip {
+    background: var(--accent); color: #fff;
+    font-size: 10.5px; font-weight: 600;
+    padding: 2px 9px; border-radius: 999px;
+    box-shadow: 0 1px 3px rgb(0 0 0 / .12);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .rough-card.resolved .rough-chip { background: var(--muted); }
+  .rough-state {
+    font-size: 10px; font-weight: 600; padding: 2px 7px; border-radius: 999px;
+    background: var(--panel); border: 1px solid var(--line); color: var(--accent);
+  }
+  .rough-card.resolved .rough-state { background: var(--ok-bg); border-color: transparent; color: var(--ok-ink); }
+  .rough-preview {
+    width: 100%; display: block; border-radius: 6px;
+    background: #fff; border: 1px solid var(--line);
+  }
+  .rough-meta {
+    margin-top: 8px; display: flex; justify-content: space-between; gap: 8px;
+    font-size: 11px; color: var(--muted); font-family: ui-monospace, monospace;
+  }
+  .rough-ocr {
+    margin-top: 8px; padding: 7px 9px; border-radius: 7px;
+    background: var(--panel); border: 1px solid var(--line);
+    font-size: 12px;
+  }
+  .rough-ocr-label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); margin-bottom: 3px; font-family: ui-monospace, monospace; }
+  .rough-ocr-lines { margin: 0; padding-left: 16px; }
+  @media (max-width: 900px) {
+    main { flex-direction: column; }
+    #pages { width: auto; flex-direction: row; overflow-x: auto; }
+    #rough-panel { width: 100%; max-height: none; position: static; }
+  }
 </style>
 </head>
 <body>
@@ -32,34 +173,124 @@
   <select id="notebook"></select>
   <label><input type="checkbox" id="grid"> grid</label>
   <button id="undo">Undo Claude</button>
+  <button id="rough-badge" class="rough-pill" type="button" hidden aria-expanded="false" aria-controls="rough-panel">
+    <span class="rough-dot"></span>
+    <span id="rough-badge-text">Rough work (0)</span>
+  </button>
   <span id="status">connecting…</span>
 </header>
 <main>
   <nav id="pages"></nav>
   <section id="stage"><div id="sheet"><img id="page" alt="Current page"><div id="blocks"></div></div></section>
+  <aside id="rough-panel" aria-label="Shared rough doubts" hidden>
+    <div class="rough-header">
+      <div>
+        <h2>Rough work</h2>
+        <p class="rough-subtitle" id="rough-subtitle">Shared doubts</p>
+      </div>
+      <button id="rough-close" class="icon-btn" type="button" title="Collapse rough doubts" aria-label="Collapse rough doubts">✕</button>
+    </div>
+    <div class="rough-banner">
+      <span class="rough-spark">✦</span>
+      <span id="rough-banner-text">Shared rough doubt</span>
+    </div>
+    <div id="rough-list"></div>
+  </aside>
 </main>
 <script>
 const token = new URLSearchParams(location.search).get("token") || "";
 const auth = { Authorization: "Bearer " + token, "Content-Type": "application/json" };
 const $ = (id) => document.getElementById(id);
 let state = { notebooks: [], view: {} };
+let roughCollapsed = false;
+
+function esc(s) {
+  return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
 
 async function load() {
   state = await (await fetch("/api/notebooks", { headers: auth })).json();
   const sel = $("notebook");
-  sel.innerHTML = state.notebooks.map((n) => `<option value="${n.id}">${n.title}</option>`).join("");
-  sel.value = state.view.notebookId || state.notebooks[0]?.id;
+  const prev = sel.value;
+  sel.innerHTML = state.notebooks.map((n) => `<option value="${esc(n.id)}">${esc(n.title)}</option>`).join("");
+  sel.value = (prev && state.notebooks.some((n) => n.id === prev)) ? prev : (state.view.notebookId || state.notebooks[0]?.id);
   drawPages();
 }
 
 function currentNotebook() { return state.notebooks.find((n) => n.id === $("notebook").value); }
 
+function roughDoubtsFor(page) {
+  return (page?.doubts || []).filter((d) => d && d.rough);
+}
+
 function drawPages() {
   const nb = currentNotebook();
-  if (!nb) return;
-  const openId = state.view.notebookId === nb.id ? state.view.pageId : nb.pages[0].id;
-  $("pages").innerHTML = nb.pages.map((p, i) => `<button data-id="${p.id}" class="${p.id === openId ? "open" : ""}">Page ${i + 1}</button>`).join("");
+  if (!nb || !nb.pages.length) return;
+  const openId = state.view.notebookId === nb.id && nb.pages.some((p) => p.id === state.view.pageId) ? state.view.pageId : nb.pages[0].id;
+  $("pages").innerHTML = nb.pages.map((p, i) => {
+    const roughCount = roughDoubtsFor(p).filter((d) => !d.resolvedAt).length;
+    return `<button data-id="${esc(p.id)}" class="${p.id === openId ? "open" : ""}"><span>Page ${i + 1}</span>${roughCount ? `<span class="page-rough-count" title="${roughCount} open rough doubt(s)">${roughCount}</span>` : ""}</button>`;
+  }).join("");
   showPage(openId);
+}
+
+function renderRoughDrawer(pageId) {
+  const nb = currentNotebook();
+  const pageIndex = nb ? nb.pages.findIndex((p) => p.id === pageId) : -1;
+  const page = pageIndex >= 0 ? nb.pages[pageIndex] : null;
+  const roughDoubts = roughDoubtsFor(page);
+  const badge = $("rough-badge");
+  const panel = $("rough-panel");
+  if (!roughDoubts.length) {
+    badge.hidden = true;
+    badge.setAttribute("aria-expanded", "false");
+    panel.hidden = true;
+    $("rough-list").replaceChildren();
+    return;
+  }
+  const openRough = roughDoubts.filter((d) => !d.resolvedAt);
+  const pageLabel = `Page ${pageIndex + 1}`;
+  badge.hidden = false;
+  badge.classList.toggle("has-open", openRough.length > 0);
+  $("rough-badge-text").textContent = openRough.length
+    ? `Rough work (${openRough.length})`
+    : `Rough work (${roughDoubts.length} resolved)`;
+  const expanded = !roughCollapsed;
+  badge.setAttribute("aria-expanded", String(expanded));
+  panel.hidden = !expanded;
+  $("rough-subtitle").textContent = `${pageLabel} · Shared only`;
+  if (openRough.length === 1) {
+    $("rough-banner-text").textContent = `Question marked from Rough sheet ${openRough[0].rough.sheetNumber}`;
+  } else if (openRough.length > 1) {
+    $("rough-banner-text").textContent = `${openRough.length} questions marked from Rough work`;
+  } else {
+    $("rough-banner-text").textContent = `All shared rough doubts resolved on ${pageLabel}`;
+  }
+  $("rough-list").innerHTML = roughDoubts.map((d) => {
+    const r = d.rough;
+    const c = r.region || { x: 0, y: 0, w: 500, h: 1600 };
+    const isFull = c.x === 0 && c.y === 0 && c.w === 500 && c.h === 1600;
+    const chipLabel = isFull
+      ? `Rough sheet ${r.sheetNumber} attached to ${pageLabel} doubt`
+      : `Rough crop attached to ${pageLabel} doubt`;
+    const imgUrl = `/api/pages/${encodeURIComponent(pageId)}/doubts/${encodeURIComponent(d.id)}/rough.png?crop=1&token=${encodeURIComponent(token)}`;
+    const boxes = Array.isArray(r.textBoxes) ? r.textBoxes : [];
+    const ocrHtml = boxes.length
+      ? `<div class="rough-ocr"><div class="rough-ocr-label">Recognized handwriting</div><ul class="rough-ocr-lines">${boxes.map((b) => `<li>${esc(b.text)}</li>`).join("")}</ul></div>`
+      : "";
+    return `<article class="rough-card ${d.resolvedAt ? "resolved" : ""}" data-doubt-id="${esc(d.id)}">
+      <div class="rough-chip-row">
+        <span class="rough-chip">${esc(chipLabel)}</span>
+        <span class="rough-state">${d.resolvedAt ? "Resolved" : `Sheet ${r.sheetNumber}`}</span>
+      </div>
+      <img class="rough-preview" src="${imgUrl}" alt="Shared rough sheet ${r.sheetNumber} snapshot">
+      <div class="rough-meta">
+        <span>Sheet ${r.sheetNumber}</span>
+        <span>[${Math.round(c.x)}, ${Math.round(c.y)}, ${Math.round(c.w)}×${Math.round(c.h)}]</span>
+      </div>
+      ${ocrHtml}
+    </article>`;
+  }).join("");
 }
 
 let blockGeneration = 0;
@@ -68,6 +299,7 @@ async function showPage(id) {
   $("blocks").replaceChildren();
   $("page").dataset.id = id;
   $("page").src = `/api/pages/${id}/render.png?token=${encodeURIComponent(token)}&grid=${$("grid").checked ? 1 : 0}&t=${Date.now()}`;
+  renderRoughDrawer(id);
   const { items } = await (await fetch(`/api/pages/${id}/claude`, { headers: auth })).json();
   for (const block of items.filter(i => i.type === "web").slice(0, 3)) {
     const html = await (await fetch(`/api/blocks/${block.file}`, { headers: auth })).text();
@@ -92,7 +324,8 @@ function layoutBlocks() {
 }
 new ResizeObserver(layoutBlocks).observe($("sheet"));
 $("pages").onclick = async (e) => {
-  const id = e.target.dataset?.id;
+  const btn = e.target.closest("button[data-id]");
+  const id = btn?.dataset?.id;
   if (!id) return;
   // Opening a page here counts as "the page the user has open", same as on the iPad.
   state.view = await (await fetch("/api/view", { method: "POST", headers: auth, body: JSON.stringify({ notebookId: currentNotebook().id, pageId: id }) })).json();
@@ -103,15 +336,38 @@ $("grid").onchange = () => showPage($("page").dataset.id);
 $("undo").onclick = async () => {
   await fetch(`/api/pages/${$("page").dataset.id}/claude?count=1`, { method: "DELETE", headers: auth });
 };
+$("rough-badge").onclick = () => {
+  roughCollapsed = !roughCollapsed;
+  renderRoughDrawer($("page").dataset.id);
+};
+$("rough-close").onclick = () => {
+  roughCollapsed = true;
+  renderRoughDrawer($("page").dataset.id);
+};
 
 function connect() {
   const ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/live?token=${encodeURIComponent(token)}`);
-  ws.onopen = () => ($("status").textContent = "live");
-  ws.onclose = () => { $("status").textContent = "reconnecting…"; setTimeout(connect, 2000); };
+  ws.onopen = () => { $("status").textContent = "live"; $("status").classList.add("live"); };
+  ws.onclose = () => { $("status").textContent = "reconnecting…"; $("status").classList.remove("live"); setTimeout(connect, 2000); };
   ws.onmessage = (m) => {
     const e = JSON.parse(m.data);
     if (e.type === "notebook") load();
     if (e.type === "claudeLayer" && e.pageId === $("page").dataset.id) showPage(e.pageId);
+    if (e.type === "doubts") {
+      for (const nb of state.notebooks) {
+        const p = nb.pages.find((pg) => pg.id === e.pageId);
+        if (p && Array.isArray(e.doubts)) p.doubts = e.doubts;
+      }
+      const openId = $("page").dataset.id;
+      const nb = currentNotebook();
+      if (nb) {
+        $("pages").innerHTML = nb.pages.map((p, i) => {
+          const roughCount = roughDoubtsFor(p).filter((d) => !d.resolvedAt).length;
+          return `<button data-id="${esc(p.id)}" class="${p.id === openId ? "open" : ""}"><span>Page ${i + 1}</span>${roughCount ? `<span class="page-rough-count" title="${roughCount} open rough doubt(s)">${roughCount}</span>` : ""}</button>`;
+        }).join("");
+      }
+      if (e.pageId === openId) renderRoughDrawer(openId);
+    }
   };
 }
 

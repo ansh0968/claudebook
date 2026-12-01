@@ -427,4 +427,79 @@ final class NotebookLayoutTests: XCTestCase {
         XCTAssertEqual(encoded["half_head"] as? Bool, true)
         XCTAssertNil(encoded["halfHead"])
     }
+
+    func testRoughLayoutSelectionClipsToSheetBoundsAndRejectsTinyDrags() throws {
+        let forward = try XCTUnwrap(RoughLayout.region(from: CGPoint(x: 40, y: 300), to: CGPoint(x: 420, y: 520)))
+        XCTAssertEqual(forward, PageRegion(x: 40, y: 300, w: 380, h: 220))
+
+        let reverse = try XCTUnwrap(RoughLayout.region(from: CGPoint(x: 480, y: 1550), to: CGPoint(x: -25, y: 1200)))
+        XCTAssertEqual(reverse, PageRegion(x: 0, y: 1200, w: 480, h: 350))
+
+        let bottomRight = try XCTUnwrap(RoughLayout.region(from: CGPoint(x: 350, y: 1450), to: CGPoint(x: 620, y: 1750)))
+        XCTAssertEqual(bottomRight, PageRegion(x: 350, y: 1450, w: 150, h: 150))
+
+        XCTAssertNil(RoughLayout.region(from: CGPoint(x: 501, y: 100), to: CGPoint(x: 200, y: 300)))
+        XCTAssertNil(RoughLayout.region(from: CGPoint(x: 100, y: 1601), to: CGPoint(x: 200, y: 1400)))
+        XCTAssertNil(RoughLayout.region(from: CGPoint(x: -5, y: 100), to: CGPoint(x: 200, y: 300)))
+        XCTAssertNil(RoughLayout.region(from: CGPoint(x: 100, y: 100), to: CGPoint(x: 110, y: 200)))
+    }
+
+    @MainActor
+    func testRoughSnapshotClipsUnselectedInkAndExcludesRoughDoubtsFromMainPage() throws {
+        func makeStroke(y: CGFloat, color: UIColor) -> PKStroke {
+            let pts = [CGPoint(x: 80, y: y), CGPoint(x: 320, y: y)].enumerated().map { idx, pt in
+                PKStrokePoint(location: pt, timeOffset: Double(idx) * 0.01, size: CGSize(width: 14, height: 14),
+                              opacity: 1, force: 1, azimuth: 0, altitude: .pi / 2)
+            }
+            return PKStroke(ink: PKInk(.pen, color: color), path: PKStrokePath(controlPoints: pts, creationDate: Date()))
+        }
+
+        let privateStroke = makeStroke(y: 100, color: UIColor(red: 1, green: 0, blue: 0, alpha: 1))
+        let sharedStroke = makeStroke(y: 420, color: UIColor(red: 0, green: 0, blue: 1, alpha: 1))
+        let drawing = PKDrawing(strokes: [privateStroke, sharedStroke])
+        let crop = CGRect(x: 40, y: 340, width: 360, height: 180)
+        let data = PageSnapshot.roughPng(drawing: drawing, clip: crop)
+        XCTAssertEqual(Array(data.prefix(8)), [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A])
+
+        let image = try XCTUnwrap(UIImage(data: data)?.cgImage)
+        XCTAssertEqual(image.width, Int(RoughGeometry.width * 2))
+        XCTAssertEqual(image.height, Int(RoughGeometry.height * 2))
+
+        // Unselected ink at y=100 (outside crop y=340..520) must equal an empty rough sheet's top band.
+        let emptyTop = try XCTUnwrap(UIImage(data: PageSnapshot.roughPng(drawing: PKDrawing(), clip: crop))?.cgImage)
+        let topRect = CGRect(x: 120, y: 160, width: 520, height: 80)
+        let clippedTopPng = UIImage(cgImage: try XCTUnwrap(image.cropping(to: topRect))).pngData()
+        let emptyTopPng = UIImage(cgImage: try XCTUnwrap(emptyTop.cropping(to: topRect))).pngData()
+        XCTAssertEqual(clippedTopPng, emptyTopPng)
+
+        // Selected ink at y=420 (inside crop y=340..520) must differ from the empty rough sheet.
+        let sharedRect = CGRect(x: 120, y: 800, width: 520, height: 80)
+        let sharedBandPng = UIImage(cgImage: try XCTUnwrap(image.cropping(to: sharedRect))).pngData()
+        let emptySharedPng = UIImage(cgImage: try XCTUnwrap(emptyTop.cropping(to: sharedRect))).pngData()
+        XCTAssertNotEqual(sharedBandPng, emptySharedPng)
+
+        // Verify main-page doubt renderer ignores rough doubts so 500x1600 coordinates never draw on 1000x1414 paper.
+        let roughDoubt = Doubt(
+            id: "rough-1",
+            pageId: "page-1",
+            region: PageRegion(x: 40, y: 340, w: 360, h: 180),
+            rough: RoughDoubt(sheetNumber: 2, region: PageRegion(x: 40, y: 340, w: 360, h: 180), textBoxes: []),
+            createdAt: "2026-11-29T00:00:00Z",
+            resolvedAt: nil
+        )
+        let fmt = UIGraphicsImageRendererFormat()
+        fmt.scale = 1
+        fmt.preferredRange = .standard
+        let blankPng = UIGraphicsImageRenderer(size: CGSize(width: 500, height: 600), format: fmt).pngData { ctx in
+            UIColor.white.setFill()
+            UIRectFill(CGRect(x: 0, y: 0, width: 500, height: 600))
+            _ = ctx
+        }
+        let renderedPng = UIGraphicsImageRenderer(size: CGSize(width: 500, height: 600), format: fmt).pngData { ctx in
+            UIColor.white.setFill()
+            UIRectFill(CGRect(x: 0, y: 0, width: 500, height: 600))
+            ClaudeRenderer.drawDoubt(roughDoubt, dark: false, in: ctx.cgContext)
+        }
+        XCTAssertEqual(renderedPng, blankPng)
+    }
 }

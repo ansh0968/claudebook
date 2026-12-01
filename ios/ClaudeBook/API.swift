@@ -230,10 +230,27 @@ struct API {
         return try decode(Out.self, await request("pages/\(pageId)/doubts")).doubts
     }
 
-    func markDoubt(pageId: String, region: PageRegion) async throws -> Doubt {
-        struct Body: Encodable { var region: PageRegion }
+    struct RoughSnapshotUpload: Encodable {
+        var png: String
+        var sheetNumber: Int
+        var region: PageRegion
+        var textBoxes: [TextBox]
+
+        init(png: Data, sheetNumber: Int, region: PageRegion, textBoxes: [TextBox]) {
+            self.png = png.base64EncodedString()
+            self.sheetNumber = sheetNumber
+            self.region = region
+            self.textBoxes = textBoxes
+        }
+    }
+
+    func markDoubt(pageId: String, region: PageRegion, rough: RoughSnapshotUpload? = nil) async throws -> Doubt {
+        struct Body: Encodable {
+            var region: PageRegion
+            var rough: RoughSnapshotUpload?
+        }
         struct Out: Decodable { var doubt: Doubt }
-        return try decode(Out.self, await request("pages/\(pageId)/doubts", method: "POST", json: Body(region: region))).doubt
+        return try decode(Out.self, await request("pages/\(pageId)/doubts", method: "POST", json: Body(region: region, rough: rough))).doubt
     }
 
     func revealHint(pageId: String, itemId: String) async throws -> ClaudeItem {

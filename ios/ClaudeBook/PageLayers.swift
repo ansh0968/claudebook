@@ -425,6 +425,7 @@ enum ClaudeRenderer {
     }
 
     static func drawDoubt(_ doubt: Doubt, dark: Bool, in ctx: CGContext) {
+        guard !doubt.isRough else { return }
         let r = doubt.region
         let rect = CGRect(x: r.x, y: r.y, width: r.w, height: r.h)
         guard rect.width > 0, rect.height > 0 else { return }
