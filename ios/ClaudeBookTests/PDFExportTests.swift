@@ -64,7 +64,7 @@ final class PDFExportTests: XCTestCase {
         var page = Page.blank(background: .blank)
         let claudeRect = try JSONDecoder().decode(
             ClaudeItem.self,
-            from: Data(#"{"id":"c1","type":"rect","x":200,"y":200,"w":240,"h":240,"color":"#E5484D","fill":"#E5484D"}"#.utf8)
+            from: Data(##"{"id":"c1","type":"rect","x":200,"y":200,"w":240,"h":240,"color":"#E5484D","fill":"#E5484D"}"##.utf8)
         )
         page.claudeLayer = [claudeRect]
         page.doubts = [
