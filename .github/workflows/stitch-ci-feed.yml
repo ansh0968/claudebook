@@ -1,0 +1,40 @@
+name: Send CI results to Stitch Loop
+
+# After each build/test run finishes, send a factual summary (branch, PR, result, failing
+# steps and failing tests) to the Stitch Loop workspace as context, so Stitch can see
+# whether its own changes actually passed. Needs the STITCH_API_KEY Actions secret;
+# without it this workflow does nothing.
+on:
+  workflow_run:
+    workflows: ["iPad smoke test", "Build iPad app", "Test server"]
+    types: [completed]
+
+permissions:
+  contents: read
+  actions: read
+  checks: read
+  pull-requests: read
+
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    env:
+      STITCH_API_KEY: ${{ secrets.STITCH_API_KEY }}
+      STITCH_WORKSPACE: 3aab5b23-7fcb-4dca-b737-727f7f2a97ea
+      GH_TOKEN: ${{ github.token }}
+      RUN_ID: ${{ github.event.workflow_run.id }}
+    steps:
+      - name: Skip without a Stitch key
+        if: env.STITCH_API_KEY == ''
+        run: echo "STITCH_API_KEY is not set; nothing sent."
+      - uses: actions/checkout@v4
+        if: env.STITCH_API_KEY != ''
+      - uses: actions/setup-node@v4
+        if: env.STITCH_API_KEY != ''
+        with:
+          node-version: 22
+      - name: Send run summary
+        if: env.STITCH_API_KEY != ''
+        run: |
+          npm install -g @google/stitch@0.13.0
+          node scripts/stitch-ci-feed.mjs "$RUN_ID"
