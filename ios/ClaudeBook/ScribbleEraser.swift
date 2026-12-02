@@ -116,9 +116,6 @@ final class ScribbleEraser: NSObject {
     /// applying scribble-to-erase when appropriate and registering single-step undo/redo.
     func applyUserStroke(_ stroke: PKStroke) {
         guard let canvas else { return }
-        if let undo = canvas.undoManager, undo.groupingLevel > 0, !undo.isUndoing, !undo.isRedoing {
-            RunLoop.current.run(until: Date())
-        }
         let before = canvas.drawing
         if isEnabled, canvas.tool is PKInkingTool, shouldSuppress?() != true,
            eraseIfScribble(scribbleStroke: stroke, before: before) {
@@ -135,8 +132,18 @@ final class ScribbleEraser: NSObject {
         isApplyingChange = true
         defer { isApplyingChange = false }
         if let undo = canvas.undoManager {
+            let openedExplicitGroup = undo.groupingLevel == 0
+            let previousGroupsByEvent = undo.groupsByEvent
+            if openedExplicitGroup {
+                undo.groupsByEvent = false
+                undo.beginUndoGrouping()
+            }
             undo.registerUndo(withTarget: self, selector: #selector(restore(_:)), object: DrawingBox(old, name: name))
             undo.setActionName(name)
+            if openedExplicitGroup {
+                undo.endUndoGrouping()
+                undo.groupsByEvent = previousGroupsByEvent
+            }
         }
         canvas.drawing = drawing
     }
@@ -270,12 +277,13 @@ final class ScribbleEraser: NSObject {
         let chord = pts[0].distance(to: pts[pts.count - 1])
         guard totalLength >= 1.25 * diag, totalLength >= 1.3 * chord else { return false }
 
-        // Reject clean closed shapes (circles, ellipses, rectangles, triangles, polygons), lines, curves, and arrows.
-        if let recognized = ShapeRecognizer.recognize(pts) {
-            if !recognized.isOpen || recognized.heads != .none
-                || recognized.kind == .line || recognized.kind == .arc || recognized.kind == .curve {
-                return false
-            }
+        // Only reject headed arrows (whose shaft has no sharp pre-tip turns). Do not reject
+        // `!recognized.isOpen` here because 4-leg scratch-outs end near their start corner and
+        // fit an outer rectangular envelope in `ShapeRecognizer.closedShape`.
+        if let recognized = ShapeRecognizer.recognize(raw),
+           recognized.heads != .none,
+           recognized.halfHead == 0 || recognized.kind == .line || recognized.kind == .arc || recognized.kind == .curve {
+            return false
         }
 
         // Light moving-average pass removes tiny hand tremor without rounding off real reversals.
@@ -319,7 +327,7 @@ final class ScribbleEraser: NSObject {
         }
 
         // Filter out short turnaround bridges or tiny arrow barbs so only real stroke sweeps count.
-        let minLeg = max(8.0, max(0.12 * diag, 0.20 * maxLeg))
+        let minLeg = max(8.0, max(0.12 * diag, 0.22 * maxLeg))
         let legs = allLegs.filter { $0.length >= minLeg }
         guard legs.count >= 4 else { return false }
 
@@ -336,20 +344,27 @@ final class ScribbleEraser: NSObject {
             transitions.append(Transition(angle: angle, crossZ: crossZ))
         }
 
+        // Distinguish single-loop closed polygons/circles (which wind around an interior with
+        // perimeter < 3.4 * diag and lack tight ~180° fold-backs) from multi-sweep scratch-outs.
+        let foldbacks = transitions.filter { $0.angle >= 130 }.count
+        if chord < 0.20 * totalLength, totalLength < 3.4 * diag, foldbacks < 2 {
+            return false
+        }
+
         var reversals = 0
         for i in transitions.indices {
             let t = transitions[i]
             if t.angle >= 130 {
                 // Tight ~180° fold-back scratch-out reversal.
                 reversals += 1
-            } else if t.angle >= 80 {
+            } else if t.angle >= 75 {
                 // Steep sawtooth corner: must alternate turn direction with a neighboring turn
                 // (rejecting rectangles, spirals, and polygons whose corners wind monotonically).
                 let prevAlternates = i > 0
-                    && transitions[i - 1].angle >= 80
+                    && transitions[i - 1].angle >= 75
                     && (t.crossZ * transitions[i - 1].crossZ < 0 || transitions[i - 1].angle >= 130)
                 let nextAlternates = i + 1 < transitions.count
-                    && transitions[i + 1].angle >= 80
+                    && transitions[i + 1].angle >= 75
                     && (t.crossZ * transitions[i + 1].crossZ < 0 || transitions[i + 1].angle >= 130)
                 if prevAlternates || nextAlternates {
                     reversals += 1
@@ -360,12 +375,30 @@ final class ScribbleEraser: NSObject {
     }
 
     /// Ramer-Douglas-Peucker simplification extended to preserve collinear ~180° fold-back reversals
-    /// that lie directly along the segment between `p.first` and `p.last`.
+    /// in both forward and backward directions, including closed/returning collinear sweeps (`abLen <= epsilon`).
     private static func simplifyWithReversals(_ p: [CGPoint], epsilon: CGFloat) -> [CGPoint] {
         guard p.count > 2 else { return p }
         let a = p[0]
         let b = p[p.count - 1]
         let abLen = a.distance(to: b)
+
+        if abLen <= epsilon {
+            var farIndex = 0
+            var farDistance: CGFloat = -1
+            for i in 1..<(p.count - 1) {
+                let d = p[i].distance(to: a)
+                if d > farDistance {
+                    farDistance = d
+                    farIndex = i
+                }
+            }
+            if farDistance > epsilon * 2, farIndex > 0, farIndex < p.count - 1 {
+                let left = simplifyWithReversals(Array(p[...farIndex]), epsilon: epsilon)
+                let right = simplifyWithReversals(Array(p[farIndex...]), epsilon: epsilon)
+                return Array(left.dropLast()) + right
+            }
+            return [a, b]
+        }
 
         var farthestIndex = 0
         var farthestDistance: CGFloat = -1
@@ -382,28 +415,36 @@ final class ScribbleEraser: NSObject {
             return Array(left.dropLast()) + right
         }
 
-        if abLen > epsilon {
-            let u = (b - a) * (1 / abLen)
-            var peakProj: CGFloat = 0
-            var peakIndex = 0
-            var maxBacktrack: CGFloat = 0
-            var splitIndex = 0
-            for i in 1..<(p.count - 1) {
-                let proj = Geo.dot(p[i] - a, u)
-                if proj > peakProj {
-                    peakProj = proj
-                    peakIndex = i
-                }
-                if peakProj - proj > maxBacktrack {
-                    maxBacktrack = peakProj - proj
-                    splitIndex = peakIndex
-                }
+        let u = (b - a) * (1 / abLen)
+        var peakProj: CGFloat = 0
+        var peakIndex = 0
+        var troughProj: CGFloat = 0
+        var troughIndex = 0
+        var maxReversal: CGFloat = 0
+        var splitIndex = 0
+        for i in 1..<(p.count - 1) {
+            let proj = Geo.dot(p[i] - a, u)
+            if proj > peakProj {
+                peakProj = proj
+                peakIndex = i
             }
-            if maxBacktrack > epsilon * 2, splitIndex > 0, splitIndex < p.count - 1 {
-                let left = simplifyWithReversals(Array(p[...splitIndex]), epsilon: epsilon)
-                let right = simplifyWithReversals(Array(p[splitIndex...]), epsilon: epsilon)
-                return Array(left.dropLast()) + right
+            if proj < troughProj {
+                troughProj = proj
+                troughIndex = i
             }
+            if peakIndex > 0, peakProj - proj > maxReversal {
+                maxReversal = peakProj - proj
+                splitIndex = peakIndex
+            }
+            if troughIndex > 0, proj - troughProj > maxReversal {
+                maxReversal = proj - troughProj
+                splitIndex = troughIndex
+            }
+        }
+        if maxReversal > epsilon * 2, splitIndex > 0, splitIndex < p.count - 1 {
+            let left = simplifyWithReversals(Array(p[...splitIndex]), epsilon: epsilon)
+            let right = simplifyWithReversals(Array(p[splitIndex...]), epsilon: epsilon)
+            return Array(left.dropLast()) + right
         }
 
         return [a, b]

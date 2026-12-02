@@ -83,6 +83,21 @@ final class PencilFeaturesTests: XCTestCase {
         return makeStroke(jitter(polyline(verts)))
     }
 
+    private func makeTestWindow(rootViewController: UIViewController) -> UIWindow {
+        let frame = CGRect(x: 0, y: 0, width: 1024, height: 1366)
+        let window: UIWindow
+        if let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first {
+            window = UIWindow(windowScene: scene)
+            window.frame = frame
+        } else {
+            window = UIWindow(frame: frame)
+        }
+        window.rootViewController = rootViewController
+        window.makeKeyAndVisible()
+        rootViewController.view.layoutIfNeeded()
+        return window
+    }
+
     // MARK: - 1. Scribble Detection
 
     func testScribbleDetectionRecognizesScratchOutsAndSawtoothZigzags() {
@@ -105,6 +120,17 @@ final class PencilFeaturesTests: XCTestCase {
             CGPoint(x: 300, y: 200),
         ])
         XCTAssertTrue(ScribbleEraser.isScribble(collinear5))
+
+        // Backward-first collinear scratch-out whose overall chord points opposite to the first sweep
+        let backwardFirstCollinear = polyline([
+            CGPoint(x: 300, y: 200),
+            CGPoint(x: 100, y: 200),
+            CGPoint(x: 300, y: 200),
+            CGPoint(x: 100, y: 200),
+            CGPoint(x: 300, y: 200),
+            CGPoint(x: 310, y: 200),
+        ])
+        XCTAssertTrue(ScribbleEraser.isScribble(backwardFirstCollinear))
 
         // Horizontal drifted back-and-forth scratch-out with hand jitter
         let horizDrifted = jitter(polyline([
@@ -184,12 +210,18 @@ final class PencilFeaturesTests: XCTestCase {
         ]))
         XCTAssertFalse(ScribbleEraser.isScribble(zShape))
 
-        // Closed shapes: circle, rectangle, square, triangle
+        // Closed shapes and curves: circle, ellipse, rectangle, triangle, hexagon, parabola
         let circle = jitter((0...104).map { i in
             let t = CGFloat(i) / 100 * 2 * .pi
             return CGPoint(x: 250 + 110 * cos(t), y: 250 + 110 * sin(t))
         })
         XCTAssertFalse(ScribbleEraser.isScribble(circle))
+
+        let ellipse = jitter((0...105).map { i in
+            let t = CGFloat(i) / 100 * 2 * .pi
+            return CGPoint(x: 250 + 160 * cos(t), y: 250 + 70 * sin(t))
+        })
+        XCTAssertFalse(ScribbleEraser.isScribble(ellipse))
 
         let rectangle = jitter(polyline([
             CGPoint(x: 100, y: 100),
@@ -205,6 +237,18 @@ final class PencilFeaturesTests: XCTestCase {
             CGPoint(x: 340, y: 300),
         ], closed: true))
         XCTAssertFalse(ScribbleEraser.isScribble(triangle))
+
+        let hexagon = jitter(polyline((0..<6).map { k in
+            let a = CGFloat(k) * .pi / 3
+            return CGPoint(x: 300 + 100 * cos(a), y: 300 + 100 * sin(a))
+        }, closed: true))
+        XCTAssertFalse(ScribbleEraser.isScribble(hexagon))
+
+        let parabola = jitter(stride(from: 150, through: 450, by: 5).map { x in
+            let d = CGFloat(x) - 300
+            return CGPoint(x: CGFloat(x), y: 400 - d * d / 150)
+        })
+        XCTAssertFalse(ScribbleEraser.isScribble(parabola))
 
         // Single-stroke arrow with full two-barb head
         let arrow = jitter(polyline([
@@ -443,6 +487,12 @@ final class PencilFeaturesTests: XCTestCase {
         let controller = NotebookCanvasController()
         controller.loadViewIfNeeded()
         controller.setNotebook(notebook)
+        let window = makeTestWindow(rootViewController: controller)
+        defer {
+            window.isHidden = true
+            window.rootViewController = nil
+        }
+        RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.02))
 
         let host = RoughCanvasHost(controller: controller)
         host.show(RoughSheet())
@@ -451,10 +501,10 @@ final class PencilFeaturesTests: XCTestCase {
         XCTAssertTrue(controller.pencilDoubleTap.interaction.isEnabled)
         XCTAssertTrue(host.pencilDoubleTap.interaction.isEnabled)
 
-        // Select marker tool intentionally via PKToolPicker
+        // Select marker tool intentionally via PKToolPicker change handler
         let marker = PKInkingTool(.marker, color: .systemRed, width: 10)
-        controller.toolPicker.selectedTool = marker
-        controller.toolPickerSelectedToolDidChange(controller.toolPicker)
+        controller.handleToolPickerSelectedToolChange(marker)
+        XCTAssertEqual((controller.trackedTool as? PKInkingTool)?.inkType, .marker)
         XCTAssertEqual((controller.canvas.tool as? PKInkingTool)?.inkType, .marker)
 
         // Draw two strokes on main notebook canvas (locks in marker as active tool)
@@ -466,27 +516,30 @@ final class PencilFeaturesTests: XCTestCase {
 
         // Case A: PKToolPicker switches to eraser immediately BEFORE pencilInteractionDidTap fires
         let eraser = PKEraserTool(.vector)
-        controller.toolPicker.selectedTool = eraser
-        controller.toolPickerSelectedToolDidChange(controller.toolPicker)
+        controller.handleToolPickerSelectedToolChange(eraser)
         controller.pencilDoubleTap.pencilInteractionDidTap(controller.pencilDoubleTap.interaction)
 
         XCTAssertEqual(controller.canvas.drawing.strokes.count, 1, "Double-tap should undo the second stroke")
-        XCTAssertEqual((controller.toolPicker.selectedTool as? PKInkingTool)?.inkType, .marker)
+        XCTAssertEqual((controller.trackedTool as? PKInkingTool)?.inkType, .marker)
         XCTAssertEqual((controller.canvas.tool as? PKInkingTool)?.inkType, .marker)
 
         // Case B: pencilInteractionDidTap fires FIRST, then PKToolPicker tries to switch to eraser within 80ms
         controller.applyUserStroke(s2)
         XCTAssertEqual(controller.canvas.drawing.strokes.count, 2)
         controller.pencilDoubleTap.pencilInteractionDidTap(controller.pencilDoubleTap.interaction)
-        controller.toolPicker.selectedTool = eraser
-        controller.toolPickerSelectedToolDidChange(controller.toolPicker)
+        controller.handleToolPickerSelectedToolChange(eraser)
 
         XCTAssertEqual(controller.canvas.drawing.strokes.count, 1)
-        XCTAssertEqual((controller.toolPicker.selectedTool as? PKInkingTool)?.inkType, .marker)
+        XCTAssertEqual((controller.trackedTool as? PKInkingTool)?.inkType, .marker)
         XCTAssertEqual((controller.canvas.tool as? PKInkingTool)?.inkType, .marker)
 
-        // Case C: RoughCanvasHost active — double-tap on either interaction undoes rough canvas, not main canvas
-        controller.roughCanvas = host.canvas
+        // Case C: RoughCanvasHost active in window — double-tap on either interaction undoes rough canvas, not main canvas
+        host.frame = CGRect(x: 620, y: 0, width: 404, height: 1200)
+        controller.view.addSubview(host)
+        host.layoutIfNeeded()
+        XCTAssertTrue(controller.roughCanvas === host.canvas)
+        XCTAssertEqual((host.canvas.tool as? PKInkingTool)?.inkType, .marker)
+
         host.applyUserStroke(makeStroke(polyline([CGPoint(x: 50, y: 120), CGPoint(x: 260, y: 120)])))
         host.applyUserStroke(makeStroke(polyline([CGPoint(x: 50, y: 220), CGPoint(x: 260, y: 220)])))
         XCTAssertEqual(host.canvas.drawing.strokes.count, 2)
@@ -495,15 +548,16 @@ final class PencilFeaturesTests: XCTestCase {
         XCTAssertEqual(host.canvas.drawing.strokes.count, 1, "Rough canvas should undo its second stroke")
         XCTAssertEqual(controller.canvas.drawing.strokes.count, 1, "Main notebook canvas must remain untouched")
         XCTAssertEqual((host.canvas.tool as? PKInkingTool)?.inkType, .marker)
+        XCTAssertEqual((controller.trackedTool as? PKInkingTool)?.inkType, .marker)
 
         controller.pencilDoubleTap.pencilInteractionDidTap(controller.pencilDoubleTap.interaction)
         XCTAssertEqual(host.canvas.drawing.strokes.count, 0, "Controller double-tap should also target active roughCanvas")
         XCTAssertEqual(controller.canvas.drawing.strokes.count, 1, "Main notebook canvas still untouched")
 
         // Case D: Normal user selection on PKToolPicker outside the ~80ms window changes tools freely
-        try await Task.sleep(for: .milliseconds(110))
-        controller.toolPicker.selectedTool = eraser
-        controller.toolPickerSelectedToolDidChange(controller.toolPicker)
+        try await Task.sleep(for: .milliseconds(120))
+        controller.handleToolPickerSelectedToolChange(eraser)
+        XCTAssertTrue(controller.trackedTool is PKEraserTool)
         XCTAssertTrue(controller.canvas.tool is PKEraserTool)
         XCTAssertTrue(host.canvas.tool is PKEraserTool)
     }
@@ -523,10 +577,19 @@ final class PencilFeaturesTests: XCTestCase {
         let controller = NotebookCanvasController()
         controller.loadViewIfNeeded()
         controller.setNotebook(notebook)
+        let window = makeTestWindow(rootViewController: controller)
+        defer {
+            window.isHidden = true
+            window.rootViewController = nil
+        }
+        RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.02))
 
         let host = RoughCanvasHost(controller: controller)
+        host.frame = CGRect(x: 620, y: 0, width: 404, height: 1200)
         host.show(RoughSheet())
-        controller.roughCanvas = host.canvas
+        controller.view.addSubview(host)
+        host.layoutIfNeeded()
+        XCTAssertTrue(controller.roughCanvas === host.canvas)
 
         // Disable via persisted setting (as toggled in Settings UI)
         PencilSettings.isDoubleTapUndoEnabled = false
@@ -543,8 +606,8 @@ final class PencilFeaturesTests: XCTestCase {
 
         // PKToolPicker switching to eraser is preserved untouched
         let eraser = PKEraserTool(.vector)
-        controller.toolPicker.selectedTool = eraser
-        controller.toolPickerSelectedToolDidChange(controller.toolPicker)
+        controller.handleToolPickerSelectedToolChange(eraser)
+        XCTAssertTrue(controller.trackedTool is PKEraserTool)
         XCTAssertTrue(controller.canvas.tool is PKEraserTool)
         XCTAssertTrue(host.canvas.tool is PKEraserTool)
 

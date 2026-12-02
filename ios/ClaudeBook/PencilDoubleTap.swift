@@ -4,6 +4,7 @@ import UIKit
 /// Shared UserDefaults persistence for Apple Pencil behavior across all canvases and menus.
 enum PencilSettings {
     static let doubleTapUndoKey = "pencilDoubleTapUndo"
+    static let didChangeNotification = Notification.Name("PencilSettingsDidChange")
 
     static var isDoubleTapUndoEnabled: Bool {
         get {
@@ -14,6 +15,7 @@ enum PencilSettings {
         }
         set {
             UserDefaults.standard.set(newValue, forKey: doubleTapUndoKey)
+            NotificationCenter.default.post(name: didChangeNotification, object: nil)
         }
     }
 }
@@ -35,6 +37,12 @@ final class PencilDoubleTapInteraction: NSObject, UIPencilInteractionDelegate {
         super.init()
         interaction.delegate = self
         interaction.isEnabled = PencilSettings.isDoubleTapUndoEnabled
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(defaultsDidChange),
+            name: PencilSettings.didChangeNotification,
+            object: nil
+        )
         NotificationCenter.default.addObserver(
             self,
             selector: #selector(defaultsDidChange),

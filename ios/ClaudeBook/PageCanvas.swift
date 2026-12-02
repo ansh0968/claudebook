@@ -201,7 +201,7 @@ final class NotebookCanvasController: UIViewController, PKCanvasViewDelegate, PK
     private static let inkCommitDelay: Duration = .milliseconds(350)
     private static let doubleTapToolGuardWindow: TimeInterval = 0.08
 
-    private lazy var trackedTool: PKTool = canvas.tool
+    private(set) var trackedTool: PKTool = PKInkingTool(.pen, color: .black, width: 3)
     private var toolBeforeLastChange: PKTool?
     private var lastToolChangeUptime: TimeInterval?
     private var lastDoubleTapUptime: TimeInterval?
@@ -218,9 +218,8 @@ final class NotebookCanvasController: UIViewController, PKCanvasViewDelegate, PK
         canvas.drawingPolicy = .pencilOnly
         canvas.delegate = self
         let initialTool = PKInkingTool(.pen, color: .black, width: 3)
-        canvas.tool = initialTool
-        toolPicker.selectedTool = initialTool
         trackedTool = initialTool
+        canvas.tool = initialTool
         canvas.showsHorizontalScrollIndicator = false
         canvas.contentInsetAdjustmentBehavior = .never
         canvas.alwaysBounceVertical = true
@@ -280,6 +279,7 @@ final class NotebookCanvasController: UIViewController, PKCanvasViewDelegate, PK
 
         toolPicker.addObserver(canvas)
         toolPicker.addObserver(self)
+        syncToolToCanvasesAndPicker(initialTool)
     }
 
     override func viewDidAppear(_ animated: Bool) {
@@ -306,7 +306,7 @@ final class NotebookCanvasController: UIViewController, PKCanvasViewDelegate, PK
             if let oldValue { toolPicker.removeObserver(oldValue) }
             if let rough = roughCanvas {
                 rough.drawingPolicy = canvas.drawingPolicy
-                rough.tool = canvas.tool
+                rough.tool = trackedTool
                 toolPicker.addObserver(rough)
             }
             applyToolPickerVisibility()
@@ -317,8 +317,14 @@ final class NotebookCanvasController: UIViewController, PKCanvasViewDelegate, PK
         let selecting = selectionOverlay != nil || externalSelectionActive
         let visible = wantsToolPicker && !selecting
         let target: PKCanvasView = roughCanvas ?? canvas
+        let wasRestoring = restoringTool
+        restoringTool = true
+        defer { restoringTool = wasRestoring }
+        toolPicker.selectedTool = trackedTool
         toolPicker.setVisible(visible, forFirstResponder: target)
         if !selecting { target.becomeFirstResponder() }
+        canvas.tool = trackedTool
+        roughCanvas?.tool = trackedTool
         onToolPickerVisibilityChange?(toolPicker.isVisible)
     }
 
@@ -326,7 +332,33 @@ final class NotebookCanvasController: UIViewController, PKCanvasViewDelegate, PK
         onToolPickerVisibilityChange?(toolPicker.isVisible)
     }
 
+    private static func toolsMatch(_ a: PKTool, _ b: PKTool) -> Bool {
+        if let ia = a as? PKInkingTool, let ib = b as? PKInkingTool {
+            return ia == ib
+        }
+        if let ea = a as? PKEraserTool, let eb = b as? PKEraserTool {
+            return ea == eb
+        }
+        if let la = a as? PKLassoTool, let lb = b as? PKLassoTool {
+            return la == lb
+        }
+        return false
+    }
+
+    private func syncToolToCanvasesAndPicker(_ tool: PKTool) {
+        let wasRestoring = restoringTool
+        restoringTool = true
+        defer { restoringTool = wasRestoring }
+        toolPicker.selectedTool = tool
+        canvas.tool = tool
+        roughCanvas?.tool = tool
+    }
+
     func toolPickerSelectedToolDidChange(_ toolPicker: PKToolPicker) {
+        handleToolPickerSelectedToolChange(toolPicker.selectedTool)
+    }
+
+    func handleToolPickerSelectedToolChange(_ newTool: PKTool) {
         guard !restoringTool else { return }
         let now = ProcessInfo.processInfo.systemUptime
         if pencilDoubleTapUndo,
@@ -335,23 +367,20 @@ final class NotebookCanvasController: UIViewController, PKCanvasViewDelegate, PK
             restoreSelectedTool(toolAtLastDoubleTap ?? trackedTool)
             return
         }
-        toolBeforeLastChange = trackedTool
-        lastToolChangeUptime = now
-        trackedTool = toolPicker.selectedTool
-        canvas.tool = toolPicker.selectedTool
-        roughCanvas?.tool = toolPicker.selectedTool
+        if !Self.toolsMatch(newTool, trackedTool) {
+            toolBeforeLastChange = trackedTool
+            lastToolChangeUptime = now
+        }
+        trackedTool = newTool
+        syncToolToCanvasesAndPicker(newTool)
     }
 
-    private func restoreSelectedTool(_ tool: PKTool) {
-        restoringTool = true
-        defer { restoringTool = false }
-        toolPicker.selectedTool = tool
-        canvas.tool = tool
-        roughCanvas?.tool = tool
+    func restoreSelectedTool(_ tool: PKTool) {
         trackedTool = tool
         toolBeforeLastChange = nil
         lastToolChangeUptime = nil
         toolAtLastDoubleTap = tool
+        syncToolToCanvasesAndPicker(tool)
     }
 
     func noteCanvasInkActivity(activeTool: PKTool? = nil) {
