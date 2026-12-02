@@ -5,12 +5,11 @@ import XCTest
 @testable import ClaudeBook
 
 final class PDFExportTests: XCTestCase {
-    func testFilenameSanitizationKeepsNotebookTitleAndStripsUnsafeCharacters() async {
-        await MainActor.run {
-            XCTAssertEqual(PDFExporter.sanitizedFilename(for: "Organic Chemistry"), "Organic Chemistry.pdf")
-            XCTAssertEqual(PDFExporter.sanitizedFilename(for: "Lab / Guide : Week 1.pdf"), "Lab - Guide - Week 1.pdf")
-            XCTAssertEqual(PDFExporter.sanitizedFilename(for: "   \n\t  "), "Notebook.pdf")
-        }
+    @MainActor
+    func testFilenameSanitizationKeepsNotebookTitleAndStripsUnsafeCharacters() {
+        XCTAssertEqual(PDFExporter.sanitizedFilename(for: "Organic Chemistry"), "Organic Chemistry.pdf")
+        XCTAssertEqual(PDFExporter.sanitizedFilename(for: "Lab / Guide : Week 1.pdf"), "Lab - Guide - Week 1.pdf")
+        XCTAssertEqual(PDFExporter.sanitizedFilename(for: "   \n\t  "), "Notebook.pdf")
     }
 
     @MainActor
