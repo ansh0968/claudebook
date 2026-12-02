@@ -204,9 +204,11 @@ struct API {
         do { return try await request("pages/\(pageId)/drawing") } catch let e as APIError where e.status == 404 { return nil }
     }
 
-    func importPDF(_ data: Data, title: String, folderId: String? = nil) async throws -> Notebook {
+    func importPDF(_ data: Data, title: String, folderId: String? = nil, notebookId: String? = nil, afterPage: Int? = nil) async throws -> Notebook {
         var query = [URLQueryItem(name: "title", value: title)]
         if let folderId { query.append(URLQueryItem(name: "folderId", value: folderId)) }
+        if let notebookId { query.append(URLQueryItem(name: "notebookId", value: notebookId)) }
+        if let afterPage { query.append(URLQueryItem(name: "afterPage", value: String(afterPage))) }
         return try decode(Notebook.self, await request("notebooks/import-pdf", method: "POST", body: data, contentType: "application/pdf", query: query))
     }
 
@@ -228,10 +230,27 @@ struct API {
         return try decode(Out.self, await request("pages/\(pageId)/doubts")).doubts
     }
 
-    func markDoubt(pageId: String, region: PageRegion) async throws -> Doubt {
-        struct Body: Encodable { var region: PageRegion }
+    struct RoughSnapshotUpload: Encodable {
+        var png: String
+        var sheetNumber: Int
+        var region: PageRegion
+        var textBoxes: [TextBox]
+
+        init(png: Data, sheetNumber: Int, region: PageRegion, textBoxes: [TextBox]) {
+            self.png = png.base64EncodedString()
+            self.sheetNumber = sheetNumber
+            self.region = region
+            self.textBoxes = textBoxes
+        }
+    }
+
+    func markDoubt(pageId: String, region: PageRegion, rough: RoughSnapshotUpload? = nil) async throws -> Doubt {
+        struct Body: Encodable {
+            var region: PageRegion
+            var rough: RoughSnapshotUpload?
+        }
         struct Out: Decodable { var doubt: Doubt }
-        return try decode(Out.self, await request("pages/\(pageId)/doubts", method: "POST", json: Body(region: region))).doubt
+        return try decode(Out.self, await request("pages/\(pageId)/doubts", method: "POST", json: Body(region: region, rough: rough))).doubt
     }
 
     func revealHint(pageId: String, itemId: String) async throws -> ClaudeItem {

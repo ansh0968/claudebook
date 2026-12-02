@@ -15,9 +15,9 @@ import { prepareItems } from "./items.js";
 import { buildMcpServer } from "./mcp.js";
 import { registerPageRoutes } from "./page-management.js";
 import { PDF_ID, pdfPath, savePdf } from "./pdf.js";
-import { claudeLayerSvg, renderPage } from "./render.js";
-import { DeletedPageError, Store, type Background, type ClientSequence, type Notebook, type TextBox } from "./store.js";
-import { parsePageRegion } from "./regions.js";
+import { claudeLayerSvg, cropRoughDoubtPng, renderPage, renderRoughDoubt } from "./render.js";
+import { DeletedPageError, ROUGH_H, ROUGH_W, Store, type Background, type ClientSequence, type Notebook, type TextBox } from "./store.js";
+import { parsePageRegion, parseRoughRegion } from "./regions.js";
 
 const PORT = Number(process.env.PORT ?? 8787);
 const DATA_DIR = process.env.DATA_DIR ?? path.resolve("data");
@@ -136,6 +136,58 @@ api.put("/pages/:id/ink", express.json({ limit: "92mb" }), (req, res) => {
   writeInkResponse(req.params.id, res, () => store.saveInk(req.params.id, snapshotBytes, drawingBytes, textBoxes, count, clientOrder));
 });
 
+/** Rough doubt attachments enforce the same PNG signature and 25MB snapshot+OCR cap as page ink. */
+api.post("/pages/:id/doubts", express.json({ limit: "36mb" }), (req, res) => {
+  if (!store.findPage(req.params.id)) return res.status(404).json({ error: "no such page" });
+  const body = (req.body ?? {}) as Record<string, unknown>;
+  if (body.pageId !== undefined && body.pageId !== req.params.id) {
+    return res.status(400).json({ error: "pageId must match the URL and region must fit within the page" });
+  }
+  const hasRough = body.rough !== undefined || body.png !== undefined || body.roughPng !== undefined || body.sheetNumber !== undefined;
+  if (hasRough) {
+    if (body.rough !== undefined && (typeof body.rough !== "object" || body.rough === null || Array.isArray(body.rough))) {
+      return res.status(400).json({ error: "invalid rough doubt payload" });
+    }
+    const rawRough = (body.rough ?? {}) as Record<string, unknown>;
+    const png = rawRough.png ?? body.roughPng ?? body.png;
+    const sheetNumber = rawRough.sheetNumber ?? body.sheetNumber;
+    const rawBoxes = rawRough.textBoxes ?? body.textBoxes ?? [];
+    const rawRegion = rawRough.region ?? rawRough.cropRegion ?? body.cropRegion ?? body.region ?? { x: 0, y: 0, w: ROUGH_W, h: ROUGH_H };
+    if (!isBase64(png) || typeof sheetNumber !== "number" || !Number.isInteger(sheetNumber) || sheetNumber < 1 || sheetNumber > 1000) {
+      return res.status(400).json({ error: "send a base64 rough PNG and integer sheetNumber >= 1" });
+    }
+    if (!Array.isArray(rawBoxes) || !rawBoxes.every(isTextBox)) {
+      return res.status(400).json({ error: "invalid rough textBoxes" });
+    }
+    if (body.region !== undefined && !parseRoughRegion(body.region)) {
+      return res.status(400).json({ error: `rough region must fit within ${ROUGH_W} x ${ROUGH_H} rough sheet coordinates` });
+    }
+    const cropRegion = parseRoughRegion(rawRegion);
+    if (!cropRegion) {
+      return res.status(400).json({ error: `rough region must fit within ${ROUGH_W} x ${ROUGH_H} rough sheet coordinates` });
+    }
+    const snapshotBytes = Buffer.from(png, "base64");
+    if (!snapshotBytes.subarray(0, PNG_SIGNATURE.length).equals(PNG_SIGNATURE)) {
+      return res.status(400).json({ error: "invalid PNG" });
+    }
+    if (png.length + Buffer.byteLength(JSON.stringify(rawBoxes)) > 25 * 1024 * 1024) {
+      return res.status(413).json({ error: "snapshot exceeds its size limit" });
+    }
+    const doubt = store.addDoubt(req.params.id, cropRegion, {
+      png: snapshotBytes,
+      sheetNumber,
+      region: cropRegion,
+      textBoxes: rawBoxes,
+    });
+    return res.status(201).json({ doubt });
+  }
+  const region = parsePageRegion(body.region);
+  if (!region) {
+    return res.status(400).json({ error: "pageId must match the URL and region must fit within the page" });
+  }
+  res.status(201).json({ doubt: store.addDoubt(req.params.id, region) });
+});
+
 api.use(express.json({ limit: "25mb" }));
 registerPageRoutes(api, store);
 registerImageRoutes(api, store);
@@ -214,15 +266,34 @@ api.delete("/folders/:id", (req, res) => {
   store.deleteFolder(req.params.id) ? res.json({ ok: true }) : res.status(404).json({ error: "not found" });
 });
 
-/** The app uploads a PDF from Files; every PDF page becomes a notebook page. */
+/** The app uploads a PDF from Files; every PDF page becomes a notebook page (in a new notebook, or inserted into `notebookId`). */
 api.post("/notebooks/import-pdf", express.raw({ type: "application/pdf", limit: "100mb" }), async (req, res) => {
   if (!Buffer.isBuffer(req.body) || req.body.length === 0) return res.status(400).json({ error: "send the PDF as the body with Content-Type application/pdf" });
+  const notebookId = typeof req.query.notebookId === "string" && req.query.notebookId.trim() ? req.query.notebookId.trim() : undefined;
+  const target = notebookId ? store.getNotebook(notebookId) : undefined;
+  if (notebookId && !target) return res.status(404).json({ error: "no such notebook" });
+  let afterPage: number | undefined;
+  if (req.query.afterPage !== undefined && req.query.afterPage !== "") {
+    if (!notebookId) return res.status(400).json({ error: "afterPage requires notebookId" });
+    if (typeof req.query.afterPage !== "string" || !/^\d+$/.test(req.query.afterPage)) {
+      return res.status(400).json({ error: "afterPage must be a non-negative integer" });
+    }
+    afterPage = Number(req.query.afterPage);
+    if (afterPage > target!.pages.length) {
+      return res.status(400).json({ error: `afterPage must be from 0 to ${target!.pages.length}` });
+    }
+  }
+  let savedFile: string | undefined;
   try {
     const { file, pages } = await savePdf(store, req.body);
+    savedFile = file;
     const title = typeof req.query.title === "string" && req.query.title.trim() ? req.query.title.trim() : "Imported PDF";
-    const folderId = typeof req.query.folderId === "string" && store.getFolder(req.query.folderId) ? req.query.folderId : undefined;
-    res.json(store.addPdfPages(file, pages, title, undefined, folderId).notebook);
+    const folderId = !notebookId && typeof req.query.folderId === "string" && store.getFolder(req.query.folderId) ? req.query.folderId : undefined;
+    const { notebook } = store.addPdfPages(file, pages, title, notebookId, folderId, afterPage);
+    res.json(withExpiry(notebook));
   } catch (e) {
+    if (savedFile) fs.rmSync(pdfPath(store, savedFile), { force: true });
+    if (notebookId && !store.getNotebook(notebookId)) return res.status(404).json({ error: "no such notebook" });
     res.status(400).json({ error: (e as Error).message });
   }
 });
@@ -368,20 +439,29 @@ api.post("/pages/:id/hints/:itemId/reveal", (req, res) => {
   item ? res.json({ item }) : res.status(404).json({ error: "hint not found on this page" });
 });
 
-api.post("/pages/:id/doubts", (req, res) => {
-  if (!store.findPage(req.params.id)) return res.status(404).json({ error: "no such page" });
-  const region = parsePageRegion(req.body?.region);
-  if (!region || (req.body?.pageId !== undefined && req.body.pageId !== req.params.id)) {
-    return res.status(400).json({ error: "pageId must match the URL and region must fit within the page" });
-  }
-  res.status(201).json({ doubt: store.addDoubt(req.params.id, region) });
-});
-
 api.get("/pages/:id/doubts", (req, res) => {
   const found = store.findPage(req.params.id);
   if (!found) return res.status(404).json({ error: "no such page" });
   if (req.query.status !== undefined && req.query.status !== "open") return res.status(400).json({ error: "status must be open" });
   res.json({ doubts: found.page.doubts.filter((d) => req.query.status !== "open" || !d.resolvedAt) });
+});
+
+api.get("/pages/:id/doubts/:doubtId/rough.png", async (req, res) => {
+  const found = store.findPage(req.params.id);
+  const doubt = found?.page.doubts.find((d) => d.id === req.params.doubtId);
+  if (!doubt?.rough) return res.status(404).end();
+  const snap = store.roughSnapshotPath(doubt.id);
+  if (!fs.existsSync(snap)) return res.status(404).end();
+  try {
+    const png = req.query.crop === "1"
+      ? await cropRoughDoubtPng(store, doubt)
+      : req.query.grid === "1"
+        ? await renderRoughDoubt(store, doubt, { grid: true })
+        : fs.readFileSync(snap);
+    res.type("png").set("Cache-Control", "no-store").send(png);
+  } catch {
+    res.status(500).end();
+  }
 });
 
 api.delete("/pages/:id/claude", (req, res) => {
