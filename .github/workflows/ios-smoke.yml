@@ -6,6 +6,10 @@ on:
   push:
     branches: [main]
     paths: ["ios/**", ".github/workflows/ios-smoke.yml"]
+  # Run on PRs too, so agents that open PRs (Claude, Sol, Stitch Loop) see failing unit/UI tests
+  # as a red check on the PR instead of only after merge.
+  pull_request:
+    paths: ["ios/**", ".github/workflows/ios-smoke.yml"]
   workflow_dispatch:
 
 concurrency:

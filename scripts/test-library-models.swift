@@ -19,3 +19,15 @@ assert(textBoxRoundTrip == newTextBox)
 let constructedTextBox = TextBox(text: "x", x: 0, y: 0, w: 10, h: 10)
 assert(constructedTextBox.alts == nil && constructedTextBox.confidence == nil)
 print("Vision TextBox old/new snapshot decoding and round trip passed")
+
+// Main-page doubts omit `rough`; rough-sheet doubts carry 500x1600 sheetNumber, crop region and textBoxes.
+assert(RoughGeometry.width == 500 && RoughGeometry.height == 1600)
+let legacyDoubtJSON = #"{"id":"d1","pageId":"p1","region":{"x":100,"y":200,"w":300,"h":180},"createdAt":"2026-10-24T00:00:00Z"}"#
+let legacyDoubt = try JSONDecoder().decode(Doubt.self, from: Data(legacyDoubtJSON.utf8))
+assert(!legacyDoubt.isRough && legacyDoubt.rough == nil && legacyDoubt.isOpen)
+let roughDoubtJSON = #"{"id":"d2","pageId":"p1","region":{"x":40,"y":300,"w":380,"h":220},"rough":{"sheetNumber":2,"region":{"x":40,"y":300,"w":380,"h":220},"textBoxes":[{"text":"Ka = 10^+10","x":55,"y":340,"w":210,"h":42,"alts":["Ka = 10^+10","Ka = 10^-10"],"confidence":0.62}]},"createdAt":"2026-10-24T00:00:00Z"}"#
+let roughDoubt = try JSONDecoder().decode(Doubt.self, from: Data(roughDoubtJSON.utf8))
+assert(roughDoubt.isRough && roughDoubt.rough?.sheetNumber == 2 && roughDoubt.rough?.textBoxes.first?.text == "Ka = 10^+10")
+let roughRoundTrip = try JSONDecoder().decode(Doubt.self, from: JSONEncoder().encode(roughDoubt))
+assert(roughRoundTrip == roughDoubt)
+print("Doubt legacy and rough snapshot model decoding and round trip passed")

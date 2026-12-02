@@ -12,6 +12,8 @@ import { normalizeMathSearch } from "./math-search.js";
 // A4 ratio. The iPad app scales this to whatever size it draws at.
 export const PAGE_W = 1000;
 export const PAGE_H = 1414;
+export const ROUGH_W = 500;
+export const ROUGH_H = 1600;
 
 import { isBackground, isPaper, type Background, type Paper } from "./paper.js";
 export type { Background, Paper } from "./paper.js";
@@ -41,10 +43,17 @@ export interface Transcript {
   stale: boolean;
 }
 
+export interface RoughDoubt {
+  sheetNumber: number;
+  region: PageRegion;
+  textBoxes: TextBox[];
+}
+
 export interface Doubt {
   id: string;
   pageId: string;
   region: PageRegion;
+  rough?: RoughDoubt;
   createdAt: string;
   resolvedAt?: string;
 }
@@ -123,6 +132,7 @@ interface DB {
 const now = () => new Date().toISOString();
 const CLIENT_PAGE_ID = /^[A-Za-z0-9_-]{8,40}$/;
 const INK_REVISION_FILE = /^[A-Za-z0-9_-]{8,40}\.[A-Za-z0-9_-]{12}\.(png|pkdrawing)$/;
+const ROUGH_SNAPSHOT_FILE = /^[A-Za-z0-9_-]{8,40}\.png$/;
 
 export class DeletedPageError extends Error {}
 
@@ -138,6 +148,7 @@ export class Store {
   private db: DB;
   private file: string;
   readonly snapshotsDir: string;
+  readonly roughDir: string;
   readonly pdfDir: string;
   readonly drawingsDir: string;
   private listeners = new Set<(e: StoreEvent) => void>();
@@ -145,10 +156,12 @@ export class Store {
   constructor(readonly dataDir: string) {
     this.file = path.join(dataDir, "db.json");
     this.snapshotsDir = path.join(dataDir, "snapshots");
+    this.roughDir = path.join(dataDir, "rough");
     this.pdfDir = path.join(dataDir, "pdfs");
     this.drawingsDir = path.join(dataDir, "drawings");
     fs.mkdirSync(this.drawingsDir, { recursive: true });
     fs.mkdirSync(this.snapshotsDir, { recursive: true });
+    fs.mkdirSync(this.roughDir, { recursive: true });
     fs.mkdirSync(this.pdfDir, { recursive: true });
     const existingDatabase = fs.existsSync(this.file);
     this.db = existingDatabase
@@ -162,6 +175,7 @@ export class Store {
     }
     if (!existingDatabase) this.seed();
     this.sweepInkRevisions();
+    this.sweepRoughSnapshots();
     sweepImages(this);
     this.sweepBlocks();
   }
@@ -378,6 +392,7 @@ export class Store {
     this.removeCommittedInkFiles(new Set(pages.flatMap(page => [
       this.snapshotFile(page.id), this.drawingFile(page.id),
       this.snapshotFile(page.id, page.inkSnapshotRevision), this.drawingFile(page.id, page.inkDrawingRevision),
+      ...page.doubts.filter(d => d.rough).map(d => this.roughSnapshotPath(d.id)),
     ])));
   }
 
@@ -486,7 +501,15 @@ export class Store {
           item.id = itemIds.get(item.id)!; item.createdAt = now();
           if ("axes" in item && item.axes && itemIds.has(item.axes)) item.axes = itemIds.get(item.axes)!;
         }
-        copy.doubts = copy.doubts.map(d => ({ ...d, id: nanoid(10), pageId: copy.id, createdAt: now() }));
+        copy.doubts = copy.doubts.map(d => {
+          const nextId = nanoid(10);
+          if (d.rough && fs.existsSync(this.roughSnapshotPath(d.id))) {
+            const dest = this.roughSnapshotPath(nextId);
+            copiedFiles.push(dest);
+            fs.copyFileSync(this.roughSnapshotPath(d.id), dest);
+          }
+          return { ...d, id: nextId, pageId: copy.id, createdAt: now() };
+        });
         copy.transcripts = copy.transcripts.map(t => ({ ...t, id: nanoid(10) }));
         for (const file of [this.snapshotPath.bind(this), this.drawingPath.bind(this)]) {
           if (fs.existsSync(file(page.id))) {
@@ -526,9 +549,70 @@ export class Store {
     return found.map(f => f.page);
   }
 
-  addDoubt(pageId: string, region: PageRegion): Doubt {
+  roughSnapshotPath(doubtId: string) {
+    return path.join(this.roughDir, `${doubtId}.png`);
+  }
+
+  private sweepRoughSnapshots() {
+    if (!fs.existsSync(this.roughDir)) return;
+    const active = new Set(
+      this.db.notebooks.flatMap(nb => nb.pages.flatMap(p => p.doubts.filter(d => d.rough).map(d => this.roughSnapshotPath(d.id)))),
+    );
+    const files = fs.readdirSync(this.roughDir).filter(file => ROUGH_SNAPSHOT_FILE.test(file)).map(file => path.join(this.roughDir, file));
+    this.removeInkFiles(files.filter(file => !active.has(file)));
+  }
+
+  findDoubt(id: string): { notebook: Notebook; page: Page; index: number; doubt: Doubt } | undefined {
+    for (const notebook of this.db.notebooks) {
+      for (let index = 0; index < notebook.pages.length; index++) {
+        const page = notebook.pages[index];
+        const doubt = page.doubts.find((d) => d.id === id);
+        if (doubt) return { notebook, page, index, doubt };
+      }
+    }
+  }
+
+  addDoubt(pageId: string, region: PageRegion, rough?: { png: Buffer; sheetNumber: number; region: PageRegion; textBoxes: TextBox[] }): Doubt {
     const found = this.findPage(pageId);
     if (!found) throw new Error(`No page ${pageId}`);
+    if (rough) {
+      const r = rough.region;
+      const validRough = [r.x, r.y, r.w, r.h].every(Number.isFinite) &&
+        r.w > 0 && r.h > 0 && r.x >= 0 && r.y >= 0 &&
+        r.x + r.w <= ROUGH_W && r.y + r.h <= ROUGH_H &&
+        Number.isInteger(rough.sheetNumber) && rough.sheetNumber >= 1 && rough.sheetNumber <= 1000;
+      if (!validRough) throw new RangeError(`Rough doubt region must fit within ${ROUGH_W} x ${ROUGH_H} rough sheet coordinates`);
+      const id = nanoid(10);
+      const snapFile = this.roughSnapshotPath(id);
+      const doubt: Doubt = {
+        id,
+        pageId,
+        region: { ...r },
+        rough: {
+          sheetNumber: rough.sheetNumber,
+          region: { ...r },
+          textBoxes: rough.textBoxes.map(b => ({ ...b, ...(b.alts ? { alts: [...b.alts] } : {}) })),
+        },
+        createdAt: now(),
+      };
+      const prevUpdated = found.page.updatedAt;
+      const fd = fs.openSync(snapFile, "wx");
+      try {
+        try { fs.writeFileSync(fd, rough.png, { flush: true }); }
+        finally { fs.closeSync(fd); }
+        syncDirectory(this.roughDir);
+        found.page.doubts.push(doubt);
+        found.page.updatedAt = now();
+        this.save();
+      } catch (error) {
+        found.page.doubts = found.page.doubts.filter(d => d.id !== id);
+        found.page.updatedAt = prevUpdated;
+        this.removeInkFiles([snapFile]);
+        throw error;
+      }
+      this.emit({ type: "doubts", notebookId: found.notebook.id, pageId, doubts: found.page.doubts });
+      return doubt;
+    }
     const valid = [region.x, region.y, region.w, region.h].every(Number.isFinite) &&
       region.w > 0 && region.h > 0 && region.x >= 0 && region.y >= 0 &&
       region.x + region.w <= PAGE_W && region.y + region.h <= PAGE_H;
@@ -639,13 +723,19 @@ export class Store {
     return nb;
   }
 
-  /** One page per PDF page. Appends to `notebookId` if given, else makes a new notebook titled `title`. */
-  addPdfPages(file: string, count: number, title: string, notebookId?: string, folderId?: string) {
+  /** One page per PDF page. Inserts into `notebookId` (after 1-based `afterPage`, or at the end) if given, else makes a new notebook titled `title`. */
+  addPdfPages(file: string, count: number, title: string, notebookId?: string, folderId?: string, afterPage?: number) {
     const pages = Array.from({ length: count }, (_, i) => ({ ...this.newPage("blank"), pdf: { file, page: i + 1 } }));
     if (notebookId) {
-      const at = this.insertPages(notebookId, pages);
+      const nb = this.getNotebook(notebookId);
+      if (!nb) throw new Error(`No notebook ${notebookId}`);
+      if (afterPage !== undefined && (!Number.isInteger(afterPage) || afterPage < 0 || afterPage > nb.pages.length)) {
+        throw new RangeError(`afterPage must be from 0 to ${nb.pages.length}`);
+      }
+      const at = this.insertPages(notebookId, pages, afterPage === undefined ? undefined : afterPage - 1);
       return { notebook: this.getNotebook(notebookId)!, firstIndex: at };
     }
+    if (afterPage !== undefined) throw new RangeError("afterPage requires notebookId");
     const nb = this.createNotebook(title, 1, "blank", { folderId });
     nb.pages = pages;
     this.save();

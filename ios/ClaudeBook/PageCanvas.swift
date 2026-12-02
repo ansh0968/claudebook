@@ -140,7 +140,12 @@ final class NotebookCanvasController: UIViewController, PKCanvasViewDelegate, PK
     private var selectionOverlay: RegionSelectionView?
     private let footer = UILabel()
     /// Hold-to-snap shapes and their edit handles.
-    private let shapes = ShapeSnapper()
+    let shapes = ShapeSnapper()
+    let scribbleEraser = ScribbleEraser()
+    let pencilDoubleTap = PencilDoubleTapInteraction()
+    private let canvasUndoManager = UndoManager()
+
+    override var undoManager: UndoManager? { canvasUndoManager }
 
     private(set) var notebookId: String?
     private(set) var pages: [Page] = []
@@ -178,12 +183,30 @@ final class NotebookCanvasController: UIViewController, PKCanvasViewDelegate, PK
     var onToolPickerVisibilityChange: ((Bool) -> Void)?
     var onPullToAdd: (() -> Void)?
     var onDoubtRegion: ((String, PageRegion) -> Void)?
+    var onDoubtsChange: ((String, [Doubt]) -> Void)?
     var onHintError: ((String) -> Void)?
     var onSelectionError: (() -> Void)?
+    var backupDrawingLoader: (@Sendable (String) async throws -> Data?)?
+
+    /// True while RoughDrawer's crop selection overlay is active, hiding the PencilKit tool picker.
+    var externalSelectionActive = false {
+        didSet {
+            guard oldValue != externalSelectionActive else { return }
+            applyToolPickerVisibility()
+        }
+    }
 
     private static let footerInset: CGFloat = 140
     private static let pullDistance: CGFloat = 70
     private static let inkCommitDelay: Duration = .milliseconds(350)
+    private static let doubleTapToolGuardWindow: TimeInterval = 0.08
+
+    private(set) var trackedTool: PKTool = PKInkingTool(.pen, color: .black, width: 3)
+    private var toolBeforeLastChange: PKTool?
+    private var lastToolChangeUptime: TimeInterval?
+    private var lastDoubleTapUptime: TimeInterval?
+    private var toolAtLastDoubleTap: PKTool?
+    private var restoringTool = false
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -194,7 +217,9 @@ final class NotebookCanvasController: UIViewController, PKCanvasViewDelegate, PK
         canvas.isOpaque = false
         canvas.drawingPolicy = .pencilOnly
         canvas.delegate = self
-        canvas.tool = PKInkingTool(.pen, color: .black, width: 3)
+        let initialTool = PKInkingTool(.pen, color: .black, width: 3)
+        trackedTool = initialTool
+        canvas.tool = initialTool
         canvas.showsHorizontalScrollIndicator = false
         canvas.contentInsetAdjustmentBehavior = .never
         canvas.alwaysBounceVertical = true
@@ -229,6 +254,10 @@ final class NotebookCanvasController: UIViewController, PKCanvasViewDelegate, PK
         ])
         shapes.attach(to: canvas, in: view)
         shapes.onDragEnded = { [weak self] in self?.canvasInputEnded() }
+        scribbleEraser.shouldSuppress = { [weak self] in self?.shapes.hasActiveOrPendingSnap == true }
+        scribbleEraser.attach(to: canvas)
+        pencilDoubleTap.onDoubleTap = { [weak self] in self?.performPencilDoubleTapUndo() }
+        pencilDoubleTap.attach(to: canvas)
         canvas.drawingGestureRecognizer.addTarget(self, action: #selector(canvasDrawingGestureChanged(_:)))
 
         webBlocks.translatesAutoresizingMaskIntoConstraints = false
@@ -250,6 +279,7 @@ final class NotebookCanvasController: UIViewController, PKCanvasViewDelegate, PK
 
         toolPicker.addObserver(canvas)
         toolPicker.addObserver(self)
+        syncToolToCanvasesAndPicker(initialTool)
     }
 
     override func viewDidAppear(_ animated: Bool) {
@@ -276,7 +306,7 @@ final class NotebookCanvasController: UIViewController, PKCanvasViewDelegate, PK
             if let oldValue { toolPicker.removeObserver(oldValue) }
             if let rough = roughCanvas {
                 rough.drawingPolicy = canvas.drawingPolicy
-                rough.tool = canvas.tool
+                rough.tool = trackedTool
                 toolPicker.addObserver(rough)
             }
             applyToolPickerVisibility()
@@ -284,15 +314,94 @@ final class NotebookCanvasController: UIViewController, PKCanvasViewDelegate, PK
     }
 
     private func applyToolPickerVisibility() {
-        let visible = wantsToolPicker && selectionOverlay == nil
+        let selecting = selectionOverlay != nil || externalSelectionActive
+        let visible = wantsToolPicker && !selecting
         let target: PKCanvasView = roughCanvas ?? canvas
+        let wasRestoring = restoringTool
+        restoringTool = true
+        defer { restoringTool = wasRestoring }
+        toolPicker.selectedTool = trackedTool
         toolPicker.setVisible(visible, forFirstResponder: target)
-        if selectionOverlay == nil { target.becomeFirstResponder() }
+        if !selecting { target.becomeFirstResponder() }
+        canvas.tool = trackedTool
+        roughCanvas?.tool = trackedTool
         onToolPickerVisibilityChange?(toolPicker.isVisible)
     }
 
     func toolPickerVisibilityDidChange(_ toolPicker: PKToolPicker) {
         onToolPickerVisibilityChange?(toolPicker.isVisible)
+    }
+
+    private static func toolsMatch(_ a: PKTool, _ b: PKTool) -> Bool {
+        if let ia = a as? PKInkingTool, let ib = b as? PKInkingTool {
+            return ia == ib
+        }
+        if let ea = a as? PKEraserTool, let eb = b as? PKEraserTool {
+            return ea == eb
+        }
+        if let la = a as? PKLassoTool, let lb = b as? PKLassoTool {
+            return la == lb
+        }
+        return false
+    }
+
+    private func syncToolToCanvasesAndPicker(_ tool: PKTool) {
+        let wasRestoring = restoringTool
+        restoringTool = true
+        defer { restoringTool = wasRestoring }
+        toolPicker.selectedTool = tool
+        canvas.tool = tool
+        roughCanvas?.tool = tool
+    }
+
+    func toolPickerSelectedToolDidChange(_ toolPicker: PKToolPicker) {
+        handleToolPickerSelectedToolChange(toolPicker.selectedTool)
+    }
+
+    func handleToolPickerSelectedToolChange(_ newTool: PKTool) {
+        guard !restoringTool else { return }
+        let now = ProcessInfo.processInfo.systemUptime
+        if pencilDoubleTapUndo,
+           let tapTime = lastDoubleTapUptime,
+           now - tapTime <= Self.doubleTapToolGuardWindow {
+            restoreSelectedTool(toolAtLastDoubleTap ?? trackedTool)
+            return
+        }
+        if !Self.toolsMatch(newTool, trackedTool) {
+            toolBeforeLastChange = trackedTool
+            lastToolChangeUptime = now
+        }
+        trackedTool = newTool
+        syncToolToCanvasesAndPicker(newTool)
+    }
+
+    func restoreSelectedTool(_ tool: PKTool) {
+        trackedTool = tool
+        toolBeforeLastChange = nil
+        lastToolChangeUptime = nil
+        toolAtLastDoubleTap = tool
+        syncToolToCanvasesAndPicker(tool)
+    }
+
+    func noteCanvasInkActivity(activeTool: PKTool? = nil) {
+        if let activeTool { trackedTool = activeTool }
+        toolBeforeLastChange = nil
+        lastToolChangeUptime = nil
+    }
+
+    func performPencilDoubleTapUndo(on targetOverride: PKCanvasView? = nil) {
+        guard pencilDoubleTapUndo else { return }
+        let now = ProcessInfo.processInfo.systemUptime
+        if let changeTime = lastToolChangeUptime,
+           now - changeTime <= Self.doubleTapToolGuardWindow,
+           let previous = toolBeforeLastChange {
+            restoreSelectedTool(previous)
+        } else {
+            toolAtLastDoubleTap = trackedTool
+        }
+        lastDoubleTapUptime = now
+        let target = targetOverride ?? roughCanvas ?? canvas
+        target.undoManager?.undo()
     }
 
     override func viewDidLayoutSubviews() {
@@ -550,6 +659,14 @@ final class NotebookCanvasController: UIViewController, PKCanvasViewDelegate, PK
         }
     }
 
+    var pencilDoubleTapUndo: Bool {
+        get { pencilDoubleTap.isEnabled }
+        set {
+            PencilSettings.isDoubleTapUndoEnabled = newValue
+            pencilDoubleTap.isEnabled = newValue
+        }
+    }
+
     var showClaude: Bool {
         get { !claudeContainer.isHidden }
         set {
@@ -596,6 +713,7 @@ final class NotebookCanvasController: UIViewController, PKCanvasViewDelegate, PK
             }
             updateHintButtons()
             restoreBackups()
+            if let page = currentPage { onDoubtsChange?(page.id, page.doubts ?? []) }
             return
         }
 
@@ -648,6 +766,7 @@ final class NotebookCanvasController: UIViewController, PKCanvasViewDelegate, PK
         // Newly duplicated/moved pages can have a server backup too.
         restoreBackups()
         footer.text = "Pull up to add a page"
+        if let page = currentPage { onDoubtsChange?(page.id, page.doubts ?? []) }
     }
 
     func knowsPage(_ pageId: String) -> Bool {
@@ -680,6 +799,7 @@ final class NotebookCanvasController: UIViewController, PKCanvasViewDelegate, PK
             guard let i = self.pages.firstIndex(where: { $0.id == pageId }) else { return }
             self.pages[i].doubts = doubts
             self.onScreen[pageId]?.claude.update(items: self.pages[i].claudeLayer, dark: self.pages[i].usesDarkInkPalette(appDark: self.dark), doubts: doubts)
+            self.onDoubtsChange?(pageId, doubts)
         }
     }
 
@@ -693,6 +813,7 @@ final class NotebookCanvasController: UIViewController, PKCanvasViewDelegate, PK
             deferredNotebook?.pages[deferredIndex].doubts = doubts
         }
         onScreen[doubt.pageId]?.claude.update(items: pages[index].claudeLayer, dark: pages[index].usesDarkInkPalette(appDark: dark), doubts: doubts)
+        onDoubtsChange?(doubt.pageId, doubts)
     }
 
     /// Selection points live in screen coordinates. Convert through the scroll view so zoom and offsets
@@ -916,9 +1037,11 @@ final class NotebookCanvasController: UIViewController, PKCanvasViewDelegate, PK
             combined.append(drawing.transformed(using: CGAffineTransform(translationX: 0, y: NotebookLayout.offset(i))))
         }
         shapes.reset()
+        scribbleEraser.reset()
         loading = true
         canvas.drawing = combined
         loading = false
+        canvas.undoManager?.removeAllActions()
     }
 
     /// Fresh install or new device: pull each page's ink backup from the server.
@@ -942,14 +1065,22 @@ final class NotebookCanvasController: UIViewController, PKCanvasViewDelegate, PK
                 && !PendingPageCreations.contains(id)
                 && PendingUploads.revision(id) == nil
         }
-        guard !missing.isEmpty, let api = API.current else { return }
+        guard !missing.isEmpty else { return }
+        let loadDrawing: @Sendable (String) async throws -> Data?
+        if let backupDrawingLoader {
+            loadDrawing = backupDrawingLoader
+        } else if let api = API.current {
+            loadDrawing = { try await api.drawing(pageId: $0) }
+        } else {
+            return
+        }
         restoringPageIds.formUnion(missing)
         Task {
             let results = await withTaskGroup(of: (String, Data?, Bool).self) { group -> [(String, Data?, Bool)] in
                 for id in missing {
                     group.addTask {
                         do {
-                            return (id, try await api.drawing(pageId: id), true)
+                            return (id, try await loadDrawing(id), true)
                         } catch {
                             return (id, nil, false)
                         }
@@ -1144,6 +1275,7 @@ final class NotebookCanvasController: UIViewController, PKCanvasViewDelegate, PK
 
     func canvasViewDidBeginUsingTool(_ canvasView: PKCanvasView) {
         usingCanvasTool = true
+        noteCanvasInkActivity(activeTool: canvasView.tool)
         closeHintPad()
     }
 
@@ -1161,6 +1293,10 @@ final class NotebookCanvasController: UIViewController, PKCanvasViewDelegate, PK
     func canvasViewDrawingDidChange(_ canvasView: PKCanvasView) {
         guard !loading, !pages.isEmpty else { return }
         shapes.drawingDidChange()
+        if scribbleEraser.drawingDidChange() { return }
+        if canvasView.undoManager?.isUndoing != true && canvasView.undoManager?.isRedoing != true {
+            noteCanvasInkActivity(activeTool: canvasView.tool)
+        }
         // A dragged shape is lifted out of the ink until it's dropped; that drop saves it.
         guard !shapes.isDragging else { return }
         if canvasSettledTask != nil { canvasInputEnded() }
@@ -1286,11 +1422,21 @@ final class NotebookCanvasController: UIViewController, PKCanvasViewDelegate, PK
         if !pendingIds.isEmpty { scheduleUpload(delay: 0.2) }
     }
 
+    func applyUserStroke(_ stroke: PKStroke) {
+        scribbleEraser.applyUserStroke(stroke)
+    }
+
     /// Upload right away (used when leaving the notebook or the app going to background).
     func flush() {
         uploadsPaused = false
         commitNow()
         resumePendingUploads()
+    }
+
+    /// Flush any in-progress canvas strokes into per-page coordinates and return the live drawings.
+    func currentDrawings() -> [String: PKDrawing] {
+        commitNow()
+        return drawings
     }
 
     func resumePendingUploads() {
