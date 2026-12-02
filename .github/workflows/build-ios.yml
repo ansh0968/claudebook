@@ -18,6 +18,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Generate Xcode project
         working-directory: ios
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
         run: |
           brew install xcodegen
           xcodegen generate
@@ -37,6 +39,46 @@ jobs:
           mkdir -p Payload
           cp -R build/Build/Products/Release-iphoneos/ClaudeBook.app Payload/
           zip -qr ClaudeBook.ipa Payload
+          echo "::notice title=ClaudeBook IPA::Packaged ClaudeBook.ipa ($(stat -f%z ClaudeBook.ipa) bytes)"
+      - name: Run unit tests (ClaudeBookTests)
+        working-directory: ios
+        run: |
+          UDID=$(xcrun simctl list devices available -j | jq -r '[.devices[][] | select(.name | test("iPad Pro"))][0].udid // empty')
+          if [ -z "$UDID" ]; then
+            echo "No available iPad Pro simulator found" >&2
+            xcrun simctl list devices available >&2
+            exit 1
+          fi
+          echo "Using $(xcrun simctl list devices | grep "$UDID")"
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl bootstatus "$UDID" -b
+          set -o pipefail
+          if ! xcodebuild test \
+            -project ClaudeBook.xcodeproj \
+            -scheme ClaudeBook \
+            -configuration Debug \
+            -destination "id=$UDID" \
+            -only-testing:ClaudeBookTests \
+            CODE_SIGNING_ALLOWED=NO 2>&1 | tee unit-test.log; then
+            echo "::group::Unit test failure summary"
+            grep -n -C 5 -E ": error:|Failing tests:|Test Case .* failed" unit-test.log || tail -100 unit-test.log
+            echo "::endgroup::"
+            FAIL_SUMMARY=$(grep -E ": error:|Test Case .* failed|Executed [0-9]+ tests, with [0-9]+ failures" unit-test.log | head -n 10 | tr '\n\t' '  ' | tr -s ' ' || true)
+            echo "::error title=ClaudeBookTests failed::${FAIL_SUMMARY:-See unit-test.log artifact for details}"
+            exit 1
+          fi
+          SUMMARY=$(grep -E "Test Suite '[^']+' (passed|failed)|Executed [0-9]+ tests, with [0-9]+ failures" unit-test.log | tr '\n\t' '  ' | tr -s ' ' || true)
+          if [ -n "$SUMMARY" ]; then
+            echo "::notice title=ClaudeBookTests::$SUMMARY"
+          fi
+          if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+            {
+              echo "### ClaudeBookTests"
+              echo '```'
+              grep -E "Test Suite '[^']+' (passed|failed)|Executed [0-9]+ tests, with [0-9]+ failures" unit-test.log || true
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: ClaudeBook-ipa
@@ -46,6 +88,13 @@ jobs:
         with:
           name: build-log
           path: ios/build.log
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: unit-test-log
+          path: ios/unit-test.log
+          if-no-files-found: ignore
       # Stable download link for the iPad, plus a SideStore/AltStore source so updates show up in SideStore:
       #   https://github.com/<repo>/releases/latest/download/ClaudeBook.ipa
       #   https://github.com/<repo>/releases/latest/download/source.json
