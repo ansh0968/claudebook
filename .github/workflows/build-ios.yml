@@ -95,6 +95,18 @@ jobs:
           name: unit-test-log
           path: ios/unit-test.log
           if-no-files-found: ignore
+      # Hand-started builds of other branches get a direct .ipa link for testing on the iPad
+      # (Actions artifacts only download as .zip): .../releases/download/test-build/ClaudeBook.ipa
+      - name: Publish as the test build
+        if: github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main'
+        working-directory: ios
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete test-build -y --cleanup-tag 2>/dev/null || true
+          gh release create test-build ClaudeBook.ipa --prerelease --target "$GITHUB_SHA" \
+            --title "ClaudeBook test build (${GITHUB_REF_NAME})" \
+            --notes "Test build of ${GITHUB_REF_NAME} at ${GITHUB_SHA::7}. Not the stable release."
       # Stable download link for the iPad, plus a SideStore/AltStore source so updates show up in SideStore:
       #   https://github.com/<repo>/releases/latest/download/ClaudeBook.ipa
       #   https://github.com/<repo>/releases/latest/download/source.json
