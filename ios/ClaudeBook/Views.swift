@@ -153,7 +153,7 @@ struct NotebookEditor: View {
     @State private var pencilOnly = true
     @State private var toolPickerVisible = true
     @AppStorage("snapShapes") private var snapShapes = true
-    @AppStorage(PencilSettings.doubleTapUndoKey) private var pencilDoubleTapUndo = true
+    @AppStorage(PencilSettings.doubleTapUndoKey) private var pencilDoubleTapUndo = false
     @State private var showPages = false
     @State private var showPaperPicker = false
     @State private var exportRequest: PDFExportRequest?
@@ -429,8 +429,7 @@ struct NotebookEditor: View {
             }
             Section {
                 Toggle(isOn: $pencilOnly) { Label("Draw with Apple Pencil only", systemImage: "applepencil") }
-                Toggle(isOn: $pencilDoubleTapUndo) { Label("Apple Pencil double-tap to undo", systemImage: "arrow.uturn.backward.circle") }
-                    .accessibilityIdentifier("editor.pencilDoubleTapUndo")
+                GestureToggles(barrelUndo: $pencilDoubleTapUndo, idPrefix: "editor")
                 Toggle(isOn: $snapShapes) { Label("Hold to snap shapes", systemImage: "circle.square") }
                     .accessibilityIdentifier("editor.snapShapes")
             }
@@ -986,16 +985,13 @@ enum Appearance: String, CaseIterable, Identifiable {
 }
 
 struct AppearanceMenu: View {
-    @AppStorage(PencilSettings.doubleTapUndoKey) private var pencilDoubleTapUndo = true
+    @AppStorage(PencilSettings.doubleTapUndoKey) private var pencilDoubleTapUndo = false
 
     var body: some View {
         Menu {
             Options()
-            Section("Apple Pencil") {
-                Toggle(isOn: $pencilDoubleTapUndo) {
-                    Label("Apple Pencil double-tap to undo", systemImage: "arrow.uturn.backward.circle")
-                }
-                .accessibilityIdentifier("library.pencilDoubleTapUndo")
+            Section("Gestures") {
+                GestureToggles(barrelUndo: $pencilDoubleTapUndo, idPrefix: "library")
             }
         } label: { Image(systemName: "circle.lefthalf.filled") }
             .accessibilityLabel("Appearance")
@@ -1063,5 +1059,25 @@ struct PageThumbnail: View {
             }
         }
         return image
+    }
+}
+
+/// Undo and erase gestures, each switchable on its own. Shown in the notebook's ⋯ menu and the Library's appearance menu.
+struct GestureToggles: View {
+    @Binding var barrelUndo: Bool
+    let idPrefix: String
+    @AppStorage(PencilSettings.fingerDoubleTapUndoKey) private var fingerUndo = true
+    @AppStorage(PencilSettings.pencilTipDoubleTapUndoKey) private var pencilTipUndo = true
+    @AppStorage(PencilSettings.scribbleEraseKey) private var scribbleErase = true
+
+    var body: some View {
+        Toggle(isOn: $fingerUndo) { Label("Double-tap screen with finger to undo", systemImage: "hand.tap") }
+            .accessibilityIdentifier("\(idPrefix).fingerDoubleTapUndo")
+        Toggle(isOn: $pencilTipUndo) { Label("Double-tap screen with Pencil to undo", systemImage: "pencil.tip") }
+            .accessibilityIdentifier("\(idPrefix).pencilTipDoubleTapUndo")
+        Toggle(isOn: $barrelUndo) { Label("Double-tap Pencil barrel to undo", systemImage: "applepencil") }
+            .accessibilityIdentifier("\(idPrefix).pencilDoubleTapUndo")
+        Toggle(isOn: $scribbleErase) { Label("Scribble to erase", systemImage: "scribble") }
+            .accessibilityIdentifier("\(idPrefix).scribbleErase")
     }
 }

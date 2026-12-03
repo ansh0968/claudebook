@@ -10,7 +10,12 @@ import UIKit
 final class ScribbleEraser: NSObject {
     static let actionName = "Scribble Erase"
 
-    var isEnabled = true
+    private var enabledOverride: Bool?
+    /// Follows the "Scribble to erase" setting unless set explicitly (tests).
+    var isEnabled: Bool {
+        get { enabledOverride ?? PencilSettings.isScribbleEraseEnabled }
+        set { enabledOverride = newValue }
+    }
     /// Optional hook (e.g. `ShapeSnapper.hasActiveOrPendingSnap`) that suppresses scribble erasure.
     var shouldSuppress: (() -> Bool)?
 
@@ -182,7 +187,7 @@ final class ScribbleEraser: NSObject {
         var hits = IndexSet()
         for (index, candidate) in strokes.enumerated() {
             let candidateRad = strokeRadius(candidate)
-            let tolerance = scribbleRad + candidateRad + 2.5
+            let tolerance = scribbleRad + candidateRad + 0.5
             let expanded = scribbleBox.isNull ? .null : scribbleBox.insetBy(dx: -(tolerance + 2), dy: -(tolerance + 2))
             if !expanded.isNull, !candidate.renderBounds.isNull, !expanded.intersects(candidate.renderBounds) {
                 continue
@@ -275,7 +280,9 @@ final class ScribbleEraser: NSObject {
         guard totalLength >= 45, diag >= 16 else { return false }
 
         let chord = pts[0].distance(to: pts[pts.count - 1])
-        guard totalLength >= 1.25 * diag, totalLength >= 1.3 * chord else { return false }
+        // A deliberate scratch-out goes back and forth several times over the same spot, so its
+        // ink is much longer than its footprint. Letters like W, M or N are not.
+        guard totalLength >= 3 * diag, totalLength >= 1.3 * chord else { return false }
 
         // Only reject headed arrows (whose shaft has no sharp pre-tip turns). Do not reject
         // `!recognized.isOpen` here because 4-leg scratch-outs end near their start corner and
@@ -329,7 +336,7 @@ final class ScribbleEraser: NSObject {
         // Filter out short turnaround bridges or tiny arrow barbs so only real stroke sweeps count.
         let minLeg = max(8.0, max(0.12 * diag, 0.22 * maxLeg))
         let legs = allLegs.filter { $0.length >= minLeg }
-        guard legs.count >= 4 else { return false }
+        guard legs.count >= Self.minimumSweeps else { return false }
 
         struct Transition {
             var angle: CGFloat
@@ -357,22 +364,26 @@ final class ScribbleEraser: NSObject {
             if t.angle >= 130 {
                 // Tight ~180° fold-back scratch-out reversal.
                 reversals += 1
-            } else if t.angle >= 75 {
+            } else if t.angle >= 110 {
                 // Steep sawtooth corner: must alternate turn direction with a neighboring turn
                 // (rejecting rectangles, spirals, and polygons whose corners wind monotonically).
                 let prevAlternates = i > 0
-                    && transitions[i - 1].angle >= 75
+                    && transitions[i - 1].angle >= 110
                     && (t.crossZ * transitions[i - 1].crossZ < 0 || transitions[i - 1].angle >= 130)
                 let nextAlternates = i + 1 < transitions.count
-                    && transitions[i + 1].angle >= 75
+                    && transitions[i + 1].angle >= 110
                     && (t.crossZ * transitions[i + 1].crossZ < 0 || transitions[i + 1].angle >= 130)
                 if prevAlternates || nextAlternates {
                     reversals += 1
                 }
             }
         }
-        return reversals >= 3
+        return reversals >= Self.minimumSweeps - 1
     }
+
+    /// GoodNotes-like: about three full back-and-forths (6 sweeps) before ink is erased, so quick
+    /// zigzags and handwriting never trigger it.
+    static let minimumSweeps = 6
 
     /// Ramer-Douglas-Peucker simplification extended to preserve collinear ~180° fold-back reversals
     /// in both forward and backward directions, including closed/returning collinear sweeps (`abLen <= epsilon`).

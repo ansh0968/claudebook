@@ -143,6 +143,7 @@ final class NotebookCanvasController: UIViewController, PKCanvasViewDelegate, PK
     let shapes = ShapeSnapper()
     let scribbleEraser = ScribbleEraser()
     let pencilDoubleTap = PencilDoubleTapInteraction()
+    let screenDoubleTap = ScreenDoubleTapUndo()
     private let canvasUndoManager = UndoManager()
 
     override var undoManager: UndoManager? { canvasUndoManager }
@@ -258,6 +259,8 @@ final class NotebookCanvasController: UIViewController, PKCanvasViewDelegate, PK
         scribbleEraser.attach(to: canvas)
         pencilDoubleTap.onDoubleTap = { [weak self] in self?.performPencilDoubleTapUndo() }
         pencilDoubleTap.attach(to: canvas)
+        screenDoubleTap.performUndo = { [weak self] target in self?.performScreenDoubleTapUndo(on: target) }
+        screenDoubleTap.attach(to: canvas)
         canvas.drawingGestureRecognizer.addTarget(self, action: #selector(canvasDrawingGestureChanged(_:)))
 
         webBlocks.translatesAutoresizingMaskIntoConstraints = false
@@ -401,6 +404,12 @@ final class NotebookCanvasController: UIViewController, PKCanvasViewDelegate, PK
         }
         lastDoubleTapUptime = now
         let target = targetOverride ?? roughCanvas ?? canvas
+        target.undoManager?.undo()
+    }
+
+    /// Undo from a finger or Pencil-tip double-tap on the screen (not the Pencil barrel).
+    func performScreenDoubleTapUndo(on target: PKCanvasView) {
+        guard target.undoManager?.canUndo == true else { return }
         target.undoManager?.undo()
     }
 

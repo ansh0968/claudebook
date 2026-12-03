@@ -6,13 +6,18 @@ import XCTest
 
 @MainActor
 final class PencilFeaturesTests: XCTestCase {
+    private let settingKeys = [
+        PencilSettings.doubleTapUndoKey, PencilSettings.fingerDoubleTapUndoKey,
+        PencilSettings.pencilTipDoubleTapUndoKey, PencilSettings.scribbleEraseKey,
+    ]
+
     override func setUp() {
         super.setUp()
-        UserDefaults.standard.removeObject(forKey: PencilSettings.doubleTapUndoKey)
+        settingKeys.forEach { UserDefaults.standard.removeObject(forKey: $0) }
     }
 
     override func tearDown() {
-        UserDefaults.standard.removeObject(forKey: PencilSettings.doubleTapUndoKey)
+        settingKeys.forEach { UserDefaults.standard.removeObject(forKey: $0) }
         super.tearDown()
     }
 
@@ -79,6 +84,8 @@ final class PencilFeaturesTests: XCTestCase {
             CGPoint(x: origin.x + 8, y: origin.y + stepY * 2),
             CGPoint(x: origin.x + width - 6, y: origin.y + stepY * 3),
             CGPoint(x: origin.x + 12, y: origin.y + stepY * 4),
+            CGPoint(x: origin.x + width - 10, y: origin.y + stepY * 5),
+            CGPoint(x: origin.x + 16, y: origin.y + stepY * 6),
         ]
         return makeStroke(jitter(polyline(verts)))
     }
@@ -101,92 +108,111 @@ final class PencilFeaturesTests: XCTestCase {
     // MARK: - 1. Scribble Detection
 
     func testScribbleDetectionRecognizesScratchOutsAndSawtoothZigzags() {
-        // Collinear 4-leg and 5-leg horizontal scratch-outs
-        let collinear4 = polyline([
-            CGPoint(x: 100, y: 200),
-            CGPoint(x: 300, y: 200),
-            CGPoint(x: 100, y: 200),
-            CGPoint(x: 300, y: 200),
-            CGPoint(x: 100, y: 200),
+        // Six-sweep collinear scratch-out (three full back-and-forths) and a longer one
+        let collinear6 = polyline([
+            CGPoint(x: 100, y: 200), CGPoint(x: 300, y: 200), CGPoint(x: 100, y: 200), CGPoint(x: 300, y: 200),
+            CGPoint(x: 100, y: 200), CGPoint(x: 300, y: 200), CGPoint(x: 100, y: 200),
         ])
-        XCTAssertTrue(ScribbleEraser.isScribble(collinear4))
+        XCTAssertTrue(ScribbleEraser.isScribble(collinear6))
 
-        let collinear5 = polyline([
-            CGPoint(x: 100, y: 200),
-            CGPoint(x: 300, y: 200),
-            CGPoint(x: 100, y: 200),
-            CGPoint(x: 300, y: 200),
-            CGPoint(x: 100, y: 200),
+        let collinear8 = polyline([
+            CGPoint(x: 300, y: 200), CGPoint(x: 100, y: 200), CGPoint(x: 300, y: 200), CGPoint(x: 100, y: 200),
+            CGPoint(x: 300, y: 200), CGPoint(x: 100, y: 200), CGPoint(x: 300, y: 200), CGPoint(x: 100, y: 200),
             CGPoint(x: 300, y: 200),
         ])
-        XCTAssertTrue(ScribbleEraser.isScribble(collinear5))
+        XCTAssertTrue(ScribbleEraser.isScribble(collinear8))
 
-        // Backward-first collinear scratch-out whose overall chord points opposite to the first sweep
-        let backwardFirstCollinear = polyline([
-            CGPoint(x: 300, y: 200),
-            CGPoint(x: 100, y: 200),
-            CGPoint(x: 300, y: 200),
-            CGPoint(x: 100, y: 200),
-            CGPoint(x: 300, y: 200),
-            CGPoint(x: 310, y: 200),
-        ])
-        XCTAssertTrue(ScribbleEraser.isScribble(backwardFirstCollinear))
-
-        // Horizontal drifted back-and-forth scratch-out with hand jitter
+        // Horizontal drifted scratch-out with hand jitter
         let horizDrifted = jitter(polyline([
-            CGPoint(x: 100, y: 200),
-            CGPoint(x: 290, y: 206),
-            CGPoint(x: 108, y: 214),
-            CGPoint(x: 285, y: 222),
-            CGPoint(x: 112, y: 230),
+            CGPoint(x: 100, y: 200), CGPoint(x: 290, y: 206), CGPoint(x: 108, y: 212), CGPoint(x: 285, y: 218),
+            CGPoint(x: 112, y: 224), CGPoint(x: 288, y: 230), CGPoint(x: 110, y: 236),
         ]))
         XCTAssertTrue(ScribbleEraser.isScribble(horizDrifted))
 
-        // Vertical back-and-forth scratch-out
+        // Vertical scratch-out
         let vertScratch = jitter(polyline([
-            CGPoint(x: 200, y: 100),
-            CGPoint(x: 206, y: 280),
-            CGPoint(x: 214, y: 108),
-            CGPoint(x: 222, y: 276),
-            CGPoint(x: 230, y: 112),
+            CGPoint(x: 200, y: 100), CGPoint(x: 206, y: 280), CGPoint(x: 212, y: 108), CGPoint(x: 218, y: 276),
+            CGPoint(x: 224, y: 112), CGPoint(x: 230, y: 278), CGPoint(x: 236, y: 110),
         ]))
         XCTAssertTrue(ScribbleEraser.isScribble(vertScratch))
 
-        // Diagonal back-and-forth scratch-out
+        // Diagonal scratch-out
         let diagScratch = jitter(polyline([
-            CGPoint(x: 100, y: 100),
-            CGPoint(x: 260, y: 260),
-            CGPoint(x: 110, y: 122),
-            CGPoint(x: 268, y: 280),
-            CGPoint(x: 120, y: 140),
+            CGPoint(x: 100, y: 100), CGPoint(x: 260, y: 260), CGPoint(x: 108, y: 114), CGPoint(x: 266, y: 272),
+            CGPoint(x: 116, y: 128), CGPoint(x: 272, y: 284), CGPoint(x: 124, y: 142),
         ]))
         XCTAssertTrue(ScribbleEraser.isScribble(diagScratch))
 
-        // Steep sawtooth zigzag and 90-degree sawtooth zigzag
-        let steepZigzag = jitter(polyline([
-            CGPoint(x: 100, y: 220),
-            CGPoint(x: 132, y: 130),
-            CGPoint(x: 164, y: 220),
-            CGPoint(x: 196, y: 130),
-            CGPoint(x: 228, y: 220),
-        ]))
-        XCTAssertTrue(ScribbleEraser.isScribble(steepZigzag))
+        // Tight steep sawtooth scribble (many narrow teeth over the same spot)
+        let tightZigzag = jitter(polyline((0...10).map { k in
+            CGPoint(x: 100 + CGFloat(k) * 8, y: k.isMultiple(of: 2) ? 220 : 130)
+        }))
+        XCTAssertTrue(ScribbleEraser.isScribble(tightZigzag))
 
-        let rightAngleZigzag = jitter(polyline([
-            CGPoint(x: 100, y: 200),
-            CGPoint(x: 145, y: 155),
-            CGPoint(x: 190, y: 200),
-            CGPoint(x: 235, y: 155),
-            CGPoint(x: 280, y: 200),
-        ]))
-        XCTAssertTrue(ScribbleEraser.isScribble(rightAngleZigzag))
-
-        // Rounded U-turn continuous scribble
-        let roundedScribble = (0...200).map { i -> CGPoint in
-            let t = CGFloat(i) / 200 * 4 * .pi
-            return CGPoint(x: 220 + 95 * cos(t), y: 200 + CGFloat(i) * 0.25)
+        // Rounded continuous back-and-forth (three loops = six sweeps)
+        let roundedScribble = (0...300).map { i -> CGPoint in
+            let t = CGFloat(i) / 300 * 6 * .pi
+            return CGPoint(x: 220 + 95 * cos(t), y: 200 + CGFloat(i) * 0.15)
         }
         XCTAssertTrue(ScribbleEraser.isScribble(jitter(roundedScribble)))
+    }
+
+    func testScribbleNeedsSeveralSweepsAndIgnoresHandwrittenLetters() {
+        // A quick 4-sweep scratch used to erase; it now needs about three full back-and-forths.
+        let fourSweeps = polyline([
+            CGPoint(x: 100, y: 200), CGPoint(x: 300, y: 200), CGPoint(x: 100, y: 200),
+            CGPoint(x: 300, y: 200), CGPoint(x: 100, y: 200),
+        ])
+        XCTAssertFalse(ScribbleEraser.isScribble(fourSweeps))
+
+        // Handwritten W and M shapes, and a wide zigzag underline, must never erase.
+        let letterW = jitter(polyline([
+            CGPoint(x: 100, y: 130), CGPoint(x: 132, y: 220), CGPoint(x: 164, y: 130),
+            CGPoint(x: 196, y: 220), CGPoint(x: 228, y: 130),
+        ]))
+        XCTAssertFalse(ScribbleEraser.isScribble(letterW))
+        let letterM = jitter(polyline([
+            CGPoint(x: 100, y: 220), CGPoint(x: 125, y: 130), CGPoint(x: 150, y: 200),
+            CGPoint(x: 175, y: 130), CGPoint(x: 200, y: 220),
+        ]))
+        XCTAssertFalse(ScribbleEraser.isScribble(letterM))
+        let wideZigzag = jitter(polyline((0...8).map { k in
+            CGPoint(x: 100 + CGFloat(k) * 45, y: k.isMultiple(of: 2) ? 200 : 155)
+        }))
+        XCTAssertFalse(ScribbleEraser.isScribble(wideZigzag))
+    }
+
+    func testScribbleToEraseFollowsSetting() {
+        let eraser = ScribbleEraser()
+        XCTAssertTrue(eraser.isEnabled)
+        PencilSettings.isScribbleEraseEnabled = false
+        XCTAssertFalse(eraser.isEnabled)
+        PencilSettings.isScribbleEraseEnabled = true
+        XCTAssertTrue(eraser.isEnabled)
+    }
+
+    func testGestureDefaultsLeavePencilBarrelToTheSystem() {
+        XCTAssertFalse(PencilSettings.isDoubleTapUndoEnabled)
+        XCTAssertTrue(PencilSettings.isFingerDoubleTapUndoEnabled)
+        XCTAssertTrue(PencilSettings.isPencilTipDoubleTapUndoEnabled)
+        XCTAssertTrue(PencilSettings.isScribbleEraseEnabled)
+    }
+
+    func testScreenDoubleTapFindsOnlyFreshTapDots() {
+        let now = Date()
+        func dot(_ p: CGPoint, age: TimeInterval = 0) -> PKStroke {
+            let point = PKStrokePoint(location: p, timeOffset: 0, size: CGSize(width: 4, height: 4),
+                                      opacity: 1, force: 1, azimuth: 0, altitude: .pi / 2)
+            return PKStroke(ink: PKInk(.pen, color: .black),
+                            path: PKStrokePath(controlPoints: [point, point], creationDate: now.addingTimeInterval(-age)))
+        }
+        let line = makeStroke(polyline([CGPoint(x: 100, y: 200), CGPoint(x: 320, y: 200)]))
+        let pair = ScreenDoubleTapUndo.trailingTapDots(in: [line, dot(CGPoint(x: 50, y: 50)), dot(CGPoint(x: 52, y: 51))], now: now)
+        XCTAssertEqual(pair.count, 2)
+        XCTAssertLessThanOrEqual(pair[0].distance(to: pair[1]), ScreenDoubleTapUndo.maxPencilTapSpread)
+        // An old full stop is not a tap dot, and a real stroke stops the search.
+        XCTAssertEqual(ScreenDoubleTapUndo.trailingTapDots(in: [dot(CGPoint(x: 50, y: 50), age: 5)], now: now).count, 0)
+        XCTAssertEqual(ScreenDoubleTapUndo.trailingTapDots(in: [dot(CGPoint(x: 50, y: 50)), line], now: now).count, 0)
     }
 
     func testScribbleDetectionRejectsLinesCornersShapesArrowsAndDots() {
@@ -494,6 +520,7 @@ final class PencilFeaturesTests: XCTestCase {
         }
         RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.02))
 
+        PencilSettings.isDoubleTapUndoEnabled = true
         let host = RoughCanvasHost(controller: controller)
         host.show(RoughSheet())
 

@@ -490,6 +490,7 @@ final class RoughCanvasHost: UIView, PKCanvasViewDelegate {
     let canvas = PKCanvasView()
     let scribbleEraser = ScribbleEraser()
     let pencilDoubleTap = PencilDoubleTapInteraction()
+    let screenDoubleTap = ScreenDoubleTapUndo()
     private let canvasUndoManager = UndoManager()
     private let paper = RoughPaperView()
     private let doubtsOverlay = RoughDoubtsOverlayView()
@@ -539,6 +540,7 @@ final class RoughCanvasHost: UIView, PKCanvasViewDelegate {
             }
         }
         pencilDoubleTap.attach(to: canvas)
+        screenDoubleTap.attach(to: canvas)
         canvas.accessibilityIdentifier = "rough.canvas"
     }
 
