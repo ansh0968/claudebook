@@ -74,8 +74,40 @@ final class LibraryModel: ObservableObject {
     @Published var importing = false
     @Published var claudeDeleting: Notebook?
 
+    private var loadTask: Task<ViewState?, Never>?
+    private var loadAgain = false
+
+    init() {
+        // Show the last list right away; the network refresh replaces it a moment later.
+        if let cached = LibraryCache.read() {
+            let ids = Set(cached.notebooks.map(\.id))
+            notebooks = cached.notebooks + PendingPageCreations.localNotebooks.filter { !ids.contains($0.id) }
+            folders = cached.folders ?? []
+        }
+    }
+
+    /// Launch, reconnects and Claude's edits can all ask for a refresh at once. Run one request at a time,
+    /// and if more asks arrive meanwhile, fetch once more afterwards so nobody sees a list older than their ask.
     @discardableResult
     func load() async -> ViewState? {
+        if let loadTask {
+            loadAgain = true
+            return await loadTask.value
+        }
+        let task = Task { () -> ViewState? in
+            var view: ViewState?
+            repeat {
+                loadAgain = false
+                view = await loadOnce()
+            } while loadAgain
+            loadTask = nil
+            return view
+        }
+        loadTask = task
+        return await task.value
+    }
+
+    private func loadOnce() async -> ViewState? {
         loadGeneration += 1
         let generation = loadGeneration
         do {
@@ -99,6 +131,7 @@ final class LibraryModel: ObservableObject {
             }
             folders = list.folders ?? []
             error = nil
+            LibraryCache.write(list)
             // Includes requests Claude made while the app was closed.
             if let current = claudeDeleting, !notebooks.contains(where: { $0.id == current.id && $0.deleteRequestedAt != nil }) { claudeDeleting = nil }
             if claudeDeleting == nil && prompt == nil { claudeDeleting = notebooks.first { $0.deleteRequestedAt != nil } }
@@ -385,6 +418,7 @@ struct LibraryView: View {
     var onSignOut: () -> Void
     @StateObject private var model = LibraryModel()
     @EnvironmentObject private var live: LiveConnection
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         NavigationStack(path: $model.path) {
@@ -416,6 +450,8 @@ struct LibraryView: View {
             }
         }
         .onChange(of: model.prompt?.id) { _, value in if value == nil { Task { await model.load() } } }
+        // Coming back to the app (it usually resumes rather than relaunches): refresh without a pull.
+        .onChange(of: scenePhase) { old, phase in if phase == .active && old != .active { Task { await model.load() } } }
         .overlay(alignment: .bottom) {
             if let message = model.actionError {
                 HStack(spacing: 12) {
@@ -876,7 +912,7 @@ struct ShelfView: View {
         if isRoot {
             ToolbarItem(placement: .topBarLeading) {
                 Menu {
-                    Button("Disconnect server", role: .destructive) { Credentials.secret = ""; onSignOut() }
+                    Button("Disconnect server", role: .destructive) { Credentials.secret = ""; LibraryCache.clear(); onSignOut() }
                 } label: {
                     HStack(spacing: 6) {
                         LiveDot(live: live.connected)
@@ -1344,4 +1380,36 @@ struct FolderPicker: View {
             }
         }
     }
+}
+
+/// The last library list, so launch shows the shelves at once instead of waiting on the network.
+/// Written off the main thread after each successful refresh, and only read back for the same server.
+enum LibraryCache {
+    private struct Stored: Codable {
+        var server: String
+        var list: NotebookList
+    }
+
+    private static let url = URL.applicationSupportDirectory.appending(path: "library-cache.json")
+    /// CI's UI tests start each run against a fresh throwaway server, so stale shelves would only confuse them.
+    private static var enabled: Bool { ProcessInfo.processInfo.environment["CLAUDEBOOK_SERVER"] == nil }
+
+    static func read() -> NotebookList? {
+        guard enabled, let data = try? Data(contentsOf: url),
+              let stored = try? JSONDecoder().decode(Stored.self, from: data),
+              stored.server == Credentials.serverURL else { return nil }
+        return stored.list
+    }
+
+    static func write(_ list: NotebookList) {
+        guard enabled else { return }
+        let stored = Stored(server: Credentials.serverURL, list: list)
+        Task.detached(priority: .utility) {
+            guard let data = try? JSONEncoder().encode(stored) else { return }
+            try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try? data.write(to: url, options: .atomic)
+        }
+    }
+
+    static func clear() { try? FileManager.default.removeItem(at: url) }
 }
