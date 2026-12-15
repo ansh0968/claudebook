@@ -1022,7 +1022,19 @@ struct PageThumbnail: View {
     @AppStorage("invertPDFs") private var invertPDFs = true
     @State private var image: UIImage?
 
+    /// Rendered covers, so going back to the library or reopening the page grid doesn't redraw every page.
+    private static let cache: NSCache<NSString, UIImage> = {
+        let cache = NSCache<NSString, UIImage>()
+        cache.countLimit = 300
+        return cache
+    }()
+    /// Bumped when this iPad saves new ink for a page, which the server's snapshotVersion doesn't know yet.
+    @MainActor private static var localRevision: [String: Int] = [:]
+
     private var dark: Bool { colorScheme == .dark }
+    private var key: String {
+        "\(page.id)-\(page.snapshotVersion)-\(page.background.rawValue)-\(page.paper?.rawValue ?? "legacy")-\(dark)-\(invertPDFs)-\(page.claudeLayer.hashValue)-\(Self.localRevision[page.id, default: 0])"
+    }
 
     var body: some View {
         Group {
@@ -1031,33 +1043,29 @@ struct PageThumbnail: View {
         .aspectRatio(PageGeometry.width / PageGeometry.height, contentMode: .fit)
         .clipShape(RoundedRectangle(cornerRadius: 4))
         .shadow(color: .black.opacity(0.12), radius: 4, y: 1)
-        .task(id: "\(page.id)-\(page.snapshotVersion)-\(page.background.rawValue)-\(page.paper?.rawValue ?? "legacy")-\(dark)-\(invertPDFs)") { image = await render() }
+        .task(id: key) { image = await render(key: key) }
         .onReceive(NotificationCenter.default.publisher(for: .localDrawingChanged)) { note in
-            if note.userInfo?["pageId"] as? String == page.id { Task { image = await render() } }
+            guard note.userInfo?["pageId"] as? String == page.id else { return }
+            Self.localRevision[page.id, default: 0] += 1
+            let key = key
+            Task { image = await render(key: key) }
         }
     }
 
-    private func render() async -> UIImage {
+    private func render(key: String) async -> UIImage {
+        if let cached = Self.cache.object(forKey: key as NSString) { return cached }
         for file in Set(page.claudeLayer.filter { $0.type == "image" }.compactMap(\.file)) {
             _ = await ImageCache.load(file)
         }
         var pdf: CGPDFPage?
         if let ref = page.pdf { pdf = await PDFCache.page(ref) }
-        let drawing = LocalDrawings.load(page.id) ?? PKDrawing()
-        let size = CGSize(width: 200, height: 200 * PageGeometry.height / PageGeometry.width)
-        let s = size.width / PageGeometry.width
-        let style = PaperStyle(background: page.background, paper: page.paper, pdf: pdf, dark: dark, invertPDF: invertPDFs)
-        var image = UIImage()
-        // PencilKit picks ink colors for the current appearance, so render in the one on screen.
-        UITraitCollection(userInterfaceStyle: page.usesDarkInkPalette(appDark: dark) ? .dark : .light).performAsCurrent {
-            image = UIGraphicsImageRenderer(size: size).image { ctx in
-                let cg = ctx.cgContext
-                cg.scaleBy(x: s, y: s)
-                PaperView.drawPaper(style, in: cg)
-                drawing.image(from: PageGeometry.rect, scale: s * 2).draw(in: PageGeometry.rect)
-                for item in page.claudeLayer { ClaudeRenderer.draw(item, dark: page.usesDarkInkPalette(appDark: dark), in: cg) }
-            }
-        }
+        let page = page, dark = dark, invertPDFs = invertPDFs
+        // Reading the ink file and drawing it are the slow parts; keep them off the main thread
+        // so the library scrolls and responds while covers fill in.
+        let image = await Task.detached(priority: .userInitiated) {
+            PageSnapshot.thumbnail(page: page, pdf: pdf, dark: dark, invertPDFs: invertPDFs)
+        }.value
+        Self.cache.setObject(image, forKey: key as NSString)
         return image
     }
 }

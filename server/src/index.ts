@@ -5,6 +5,8 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
+import { promisify } from "node:util";
+import zlib from "node:zlib";
 import { pipeline } from "node:stream";
 import { fileURLToPath } from "node:url";
 import express, { type NextFunction, type Request, type Response } from "express";
@@ -204,12 +206,36 @@ api.post("/pages/background", (req, res) => {
   } catch (error) { res.status(400).json({ error: (error as Error).message }); }
 });
 
-api.get("/notebooks", (_req, res) => res.json({
-  notebooks: store.listNotebooks().map(withExpiry),
-  folders: store.listFolders(),
-  view: store.view(),
-  deletedPageIds: store.deletedPageIds(),
-}));
+/** The library only needs page ids, dates and doubt counts, plus the first page's look for the cover. */
+const coverOnly = (nb: Notebook) => ({
+  ...nb,
+  pages: nb.pages.map((p, i) => ({
+    ...p,
+    textBoxes: [],
+    transcripts: [],
+    claudeLayer: i === 0 ? p.claudeLayer : [],
+    doubts: p.doubts.map(({ rough: _rough, ...d }) => d),
+  })),
+});
+
+const gzip = promisify(zlib.gzip);
+/** Notebook JSON grows with every mark Claude makes (math is stored as outlines), so compress it. */
+async function sendJson(req: Request, res: Response, body: unknown) {
+  const json = Buffer.from(JSON.stringify(body));
+  res.type("application/json").vary("Accept-Encoding");
+  if (json.length < 1024 || !/\bgzip\b/.test(String(req.headers["accept-encoding"] ?? ""))) return res.send(json);
+  res.set("Content-Encoding", "gzip").send(await gzip(json, { level: 6 }));
+}
+
+api.get("/notebooks", async (req, res) => {
+  const summary = req.query.summary === "1";
+  await sendJson(req, res, {
+    notebooks: store.listNotebooks().map(nb => withExpiry(summary ? coverOnly(nb) as Notebook : nb)),
+    folders: store.listFolders(),
+    view: store.view(),
+    deletedPageIds: store.deletedPageIds(),
+  });
+});
 
 api.get("/search", (req, res) => {
   if (typeof req.query.q !== "string" || !req.query.q.trim()) return res.status(400).json({ error: "q must be nonempty text" });
@@ -306,7 +332,7 @@ api.get("/pdfs/:file", (req, res) => {
 
 api.get("/notebooks/:id", (req, res) => {
   const nb = store.getNotebook(req.params.id);
-  nb ? res.json(withExpiry(nb)) : res.status(404).json({ error: "not found" });
+  nb ? sendJson(req, res, withExpiry(nb)) : res.status(404).json({ error: "not found" });
 });
 
 /** Rename, move into a folder (folderId "" or null = top level), and/or keep a scratch pad (scratch: false). */

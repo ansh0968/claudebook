@@ -231,6 +231,30 @@ enum PendingPageCreations {
 
 /// Renders what the user wrote and reads their handwriting, so Claude gets an image plus text positions.
 enum PageSnapshot {
+    /// A 200 pt wide cover for the library and page grid: paper, the ink saved on this iPad, and Claude's marks.
+    /// Plain function (no main actor) so covers render in the background.
+    static func thumbnail(page: Page, pdf: CGPDFPage?, dark: Bool, invertPDFs: Bool) -> UIImage {
+        let drawing = LocalDrawings.load(page.id) ?? PKDrawing()
+        let size = CGSize(width: 200, height: 200 * PageGeometry.height / PageGeometry.width)
+        let s = size.width / PageGeometry.width
+        let style = PaperStyle(background: page.background, paper: page.paper, pdf: pdf, dark: dark, invertPDF: invertPDFs)
+        let darkInk = page.usesDarkInkPalette(appDark: dark)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 2
+        var image = UIImage()
+        // PencilKit picks ink colors for the current appearance, so render in the one on screen.
+        UITraitCollection(userInterfaceStyle: darkInk ? .dark : .light).performAsCurrent {
+            image = UIGraphicsImageRenderer(size: size, format: format).image { ctx in
+                let cg = ctx.cgContext
+                cg.scaleBy(x: s, y: s)
+                PaperView.drawPaper(style, in: cg)
+                drawing.image(from: PageGeometry.rect, scale: s * 2).draw(in: PageGeometry.rect)
+                for item in page.claudeLayer { ClaudeRenderer.draw(item, dark: darkInk, in: cg) }
+            }
+        }
+        return image
+    }
+
     /// Paper (or PDF page) + user ink at 1000x1414, no Claude layer (the server adds that itself).
     /// Rendered at 2x. Legacy paper keeps light snapshots; explicit dark paper preserves its real
     /// background and dark ink appearance, so light ink remains visible to Claude.

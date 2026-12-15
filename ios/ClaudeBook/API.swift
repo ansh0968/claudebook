@@ -55,13 +55,13 @@ struct API {
         return API(base: url, secret: Credentials.secret)
     }
 
-    func request(_ path: String, method: String = "GET", json: Encodable? = nil, body: Data? = nil, contentType: String = "application/octet-stream", query: [URLQueryItem] = []) async throws -> Data {
+    func request(_ path: String, method: String = "GET", json: Encodable? = nil, body: Data? = nil, contentType: String = "application/octet-stream", query: [URLQueryItem] = [], timeout: TimeInterval = 30) async throws -> Data {
         var url = base.appending(path: "api").appending(path: path)
         if !query.isEmpty { url.append(queryItems: query) }
         var req = URLRequest(url: url)
         req.httpMethod = method
         req.setValue("Bearer \(secret)", forHTTPHeaderField: "Authorization")
-        req.timeoutInterval = 30
+        req.timeoutInterval = timeout
         if let json {
             req.setValue("application/json", forHTTPHeaderField: "Content-Type")
             req.httpBody = try JSONEncoder().encode(json)
@@ -79,9 +79,24 @@ struct API {
         try JSONDecoder().decode(type, from: data)
     }
 
+    /// The library list. Pages come without Claude's marks or handwriting except the cover page,
+    /// which is all the shelves need; the editor loads its notebook in full.
+    /// After the iPad sleeps, a pooled connection can be dead without an error, so each try gets a short
+    /// timeout and a fresh attempt instead of one 30 second wait.
     func notebooks() async throws -> NotebookList {
-        try decode(NotebookList.self, await request("notebooks"))
+        let query = [URLQueryItem(name: "summary", value: "1")]
+        var attempt = 0
+        while true {
+            attempt += 1
+            do {
+                return try decode(NotebookList.self, await request("notebooks", query: query, timeout: attempt < 3 ? 8 : 20))
+            } catch let error as URLError where attempt < 3 && API.retryable.contains(error.code) {
+                try await Task.sleep(for: .milliseconds(300 * attempt))
+            }
+        }
     }
+
+    static let retryable: Set<URLError.Code> = [.timedOut, .networkConnectionLost, .cannotConnectToHost, .notConnectedToInternet, .dnsLookupFailed, .cannotFindHost]
 
     func notebook(_ id: String) async throws -> Notebook {
         try decode(Notebook.self, await request("notebooks/\(id)"))
