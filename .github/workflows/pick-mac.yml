@@ -72,3 +72,14 @@ jobs:
           [ -z "$PING" ] || gh api -X POST "repos/$GH_REPO/actions/runs/$PING/cancel" > /dev/null || true
           mac_busy && mac "busy, queued behind its current job"
           hosted "the Mac mini is off or asleep"
+
+      # Otherwise the unanswered ping would sit in the Mac's queue for a day.
+      - name: Cancel the ping if this run was cancelled
+        if: cancelled()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TITLE: Mac ping ${{ github.run_id }}-${{ github.run_attempt }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/actions/workflows/mac-ping.yml/runs?per_page=30" \
+            -q '.workflow_runs[] | select(.display_title == env.TITLE and .status != "completed") | .id' |
+            while read -r id; do gh api -X POST "repos/$GITHUB_REPOSITORY/actions/runs/$id/cancel" > /dev/null; done
