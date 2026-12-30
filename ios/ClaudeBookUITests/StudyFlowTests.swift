@@ -143,18 +143,20 @@ final class StudyFlowTests: XCTestCase {
         try await expectStrokes(6, notebook: notebook.id, "six lines drawn")
 
         // Back to how it's really used: fingers only do gestures.
-        app.buttons["Notebook options"].tap()
+        try openMenu(app.buttons["Notebook options"])
         let pencilOnly = app.buttons["editor.pencilOnly"]
-        XCTAssertTrue(pencilOnly.waitForExistence(timeout: 3))
+        try requireReady(pencilOnly)
         pencilOnly.tap()
         try await Task.sleep(for: .seconds(1))
 
-        target.tap(withNumberOfTaps: 1, numberOfTouches: 2)
+        // Multi-touch needs an element with a hit point; the middle of the window is over the page too.
+        let pad = target.isHittable ? target : app
+        pad.tap(withNumberOfTaps: 1, numberOfTouches: 2)
         try await expectStrokes(5, notebook: notebook.id, "two-finger tap undoes one")
-        target.tap(withNumberOfTaps: 1, numberOfTouches: 3)
+        pad.tap(withNumberOfTaps: 1, numberOfTouches: 3)
         try await expectStrokes(6, notebook: notebook.id, "three-finger tap redoes it")
         // XCTest has no two-finger press, but a tiny, very slow turn keeps two fingers down for about 2 s.
-        target.rotate(0.02, withVelocity: 0.01)
+        pad.rotate(0.02, withVelocity: 0.01)
         saveScreenshot("26-touch-undo-hold")
         try await expectStrokes(0, notebook: notebook.id, "two-finger hold undoes everything")
         let _: SmokeOK = try await api.request("notebooks/\(notebook.id)", method: "DELETE")
