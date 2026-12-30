@@ -217,6 +217,16 @@ final class PencilFeaturesTests: XCTestCase {
         }
     }
 
+    func testFlatFingersCountAndRestingHandsDoNot() {
+        // Radii measured on an iPad: light tap, finger pressed flat, hand resting to write.
+        for finger in [12, 25.75, 51, 64.39] as [CGFloat] { XCTAssertTrue(TouchUndoGestures.isFinger(radius: finger), "\(finger)") }
+        for hand in [115, 270] as [CGFloat] { XCTAssertFalse(TouchUndoGestures.isFinger(radius: hand), "\(hand)") }
+    }
+
+    func testCanvasTurnsOffTheSystemThreeFingerGestures() {
+        XCTAssertEqual(NotebookCanvasController().canvas.editingInteractionConfiguration, .none)
+    }
+
     func testHoldBurstSpeedsUpAndStaysBounded() {
         var previous = TouchUndoGestures.burstInterval(step: 0)
         XCTAssertEqual(previous, TouchUndoGestures.burstStartInterval, accuracy: 0.0001)
@@ -252,18 +262,18 @@ final class PencilFeaturesTests: XCTestCase {
         controller.applyUserStroke(makeStroke(polyline([CGPoint(x: 120, y: 600), CGPoint(x: 380, y: 600)])))
         XCTAssertEqual(canvas.drawing.strokes.count, 2)
 
-        XCTAssertTrue(TouchUndoGestures.defaultPerform(.undo, on: canvas))
+        XCTAssertTrue(TouchUndoGestures.perform(.undo, on: canvas))
         XCTAssertEqual(canvas.drawing.strokes.count, 1)
-        XCTAssertTrue(TouchUndoGestures.defaultPerform(.redo, on: canvas))
+        XCTAssertTrue(TouchUndoGestures.perform(.redo, on: canvas))
         XCTAssertEqual(canvas.drawing.strokes.count, 2)
         // A held burst keeps going until there's nothing left, then reports it so the burst stops.
-        XCTAssertTrue(TouchUndoGestures.defaultPerform(.undo, on: canvas))
-        XCTAssertTrue(TouchUndoGestures.defaultPerform(.undo, on: canvas))
+        XCTAssertTrue(TouchUndoGestures.perform(.undo, on: canvas))
+        XCTAssertTrue(TouchUndoGestures.perform(.undo, on: canvas))
         XCTAssertEqual(canvas.drawing.strokes.count, 0)
-        XCTAssertFalse(TouchUndoGestures.defaultPerform(.undo, on: canvas))
-        XCTAssertTrue(TouchUndoGestures.defaultPerform(.redo, on: canvas))
-        XCTAssertTrue(TouchUndoGestures.defaultPerform(.redo, on: canvas))
-        XCTAssertFalse(TouchUndoGestures.defaultPerform(.redo, on: canvas))
+        XCTAssertFalse(TouchUndoGestures.perform(.undo, on: canvas))
+        XCTAssertTrue(TouchUndoGestures.perform(.redo, on: canvas))
+        XCTAssertTrue(TouchUndoGestures.perform(.redo, on: canvas))
+        XCTAssertFalse(TouchUndoGestures.perform(.redo, on: canvas))
         XCTAssertEqual(canvas.drawing.strokes.count, 2)
     }
 

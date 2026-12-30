@@ -487,7 +487,7 @@ final class RoughCanvasHost: UIView, PKCanvasViewDelegate {
     /// Sheets are drawn in a fixed space and scaled to the drawer's width, so ink stays put on rotation.
     static let sheetSize = RoughGeometry.size
 
-    let canvas = PKCanvasView()
+    let canvas = InkCanvasView()
     let scribbleEraser = ScribbleEraser()
     let pencilDoubleTap = PencilDoubleTapInteraction()
     let touchUndo = TouchUndoGestures()

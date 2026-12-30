@@ -53,6 +53,8 @@ enum PencilSettings {
 /// Older builds undid on a double-tap of the screen, which a resting palm could trigger mid-sentence
 /// (and which also wiped any dots written in the last second). These gestures ignore palm-sized
 /// contacts and anything that starts while, or just after, the Pencil is on the glass.
+///
+/// Every recognized gesture shows a small label ("Undo", "Nothing to undo"), so it's clear it landed.
 @MainActor
 final class TouchUndoGestures: NSObject, UIGestureRecognizerDelegate {
     enum Action { case undo, redo }
@@ -61,18 +63,15 @@ final class TouchUndoGestures: NSObject, UIGestureRecognizerDelegate {
     let undoHold = UILongPressGestureRecognizer()
     let redoTap = UITapGestureRecognizer()
     let redoHold = UILongPressGestureRecognizer()
-    private let pencilWatcher = PencilActivityWatcher.make()
-    /// On iPads that sense a hovering Pencil, a hand coming down to write is ignored before the tip lands.
-    private let hover = UIHoverGestureRecognizer()
+    private let watcher = TouchWatcher.make()
     private weak var canvas: PKCanvasView?
     private var burst: Task<Void, Never>?
-    private let haptics = UISelectionFeedbackGenerator()
+    private let pill = GesturePill()
 
-    /// Performs the action on the canvas; returns false when there was nothing to undo/redo.
-    /// Defaults to the canvas's own undo manager.
-    var perform: ((Action, PKCanvasView) -> Bool)?
-    /// Called once when a burst ends, so callers can save straight away.
-    var onBurstEnded: (() -> Void)?
+    /// What the last multi-finger touch looked like and what came of it. Shown with the gesture settings,
+    /// because how big a finger reads differs between iPads and hands.
+    nonisolated static let lastReportKey = "lastMultiFingerTouch"
+    private var outcome: String?
 
     /// Hold this long before the burst starts (Procreate's feel).
     static let holdDelay: TimeInterval = 0.4
@@ -80,8 +79,9 @@ final class TouchUndoGestures: NSObject, UIGestureRecognizerDelegate {
     static let burstStartInterval: TimeInterval = 0.22
     static let burstMinInterval: TimeInterval = 0.05
     static let burstAcceleration: Double = 0.85
-    /// Fingertips are roughly 5-15 pt in radius; a palm or the side of the hand is much bigger.
-    static let maxFingerRadius: CGFloat = 30
+    /// Contact radius, as measured on an iPad: a fingertip tap is about 12-26 pt, a finger pressed flat
+    /// 51-64, and a hand resting to write 115-270 (qiita.com/yimajo/items/ce6ae6c2159deb69a781).
+    static let maxFingerRadius: CGFloat = 85
     /// Finger gestures that start this soon after the Pencil lifts are taken as the palm, not a gesture.
     static let pencilQuietPeriod: TimeInterval = 0.25
 
@@ -97,7 +97,7 @@ final class TouchUndoGestures: NSObject, UIGestureRecognizerDelegate {
             tap.numberOfTapsRequired = 1
             hold.numberOfTouchesRequired = fingers
             hold.minimumPressDuration = Self.holdDelay
-            hold.allowableMovement = 16
+            hold.allowableMovement = 24
             for recognizer in [tap, hold] as [UIGestureRecognizer] {
                 recognizer.allowedTouchTypes = [NSNumber(value: UITouch.TouchType.direct.rawValue)]
                 recognizer.cancelsTouchesInView = false
@@ -113,14 +113,19 @@ final class TouchUndoGestures: NSObject, UIGestureRecognizerDelegate {
         redoTap.addTarget(self, action: #selector(redoTapped))
         undoHold.addTarget(self, action: #selector(undoHeld(_:)))
         redoHold.addTarget(self, action: #selector(redoHeld(_:)))
-        hover.addTarget(self, action: #selector(hovered(_:)))
-        hover.cancelsTouchesInView = false
-        hover.delegate = self
     }
 
     func attach(to canvas: PKCanvasView) {
         self.canvas = canvas
-        for recognizer in [undoTap, undoHold, redoTap, redoHold, pencilWatcher, hover] as [UIGestureRecognizer] {
+        watcher.onFingersLanded = { [weak self] in self?.outcome = nil }
+        watcher.onFingersLifted = { [weak self] summary in
+            Task {
+                // A tap is only recognized once the fingers have lifted.
+                try? await Task.sleep(for: .milliseconds(500))
+                UserDefaults.standard.set("\(summary), \(self?.outcome ?? "no gesture")", forKey: Self.lastReportKey)
+            }
+        }
+        for recognizer in [undoTap, undoHold, redoTap, redoHold, watcher] as [UIGestureRecognizer] {
             canvas.addGestureRecognizer(recognizer)
         }
     }
@@ -134,23 +139,28 @@ final class TouchUndoGestures: NSObject, UIGestureRecognizerDelegate {
     @objc private func undoHeld(_ gesture: UILongPressGestureRecognizer) { held(gesture, .undo) }
     @objc private func redoHeld(_ gesture: UILongPressGestureRecognizer) { held(gesture, .redo) }
 
-    @objc private func hovered(_ gesture: UIHoverGestureRecognizer) {
-        // A trackpad pointer hovers at height 0; only a Pencil above the glass counts.
-        if gesture.zOffset > 0, gesture.state == .began || gesture.state == .changed { pencilWatcher.noteActivity() }
-    }
-
     @discardableResult
     private func fire(_ action: Action) -> Bool {
-        guard isEnabled(action), let canvas, !pencilWatcher.isBusy(quietPeriod: Self.pencilQuietPeriod) else { return false }
+        guard isEnabled(action), let canvas else { return report("turned off", false) }
+        guard !watcher.pencilBusy(within: Self.pencilQuietPeriod) else { return report("ignored, Pencil in use", false) }
+        guard !watcher.fingerBecamePalm else { return report("ignored, looked like a palm", false) }
         if action == .undo, canvas.drawingPolicy != .pencilOnly {
             // With finger drawing on, the first finger may have left a dot before the second landed.
             Self.removeFreshFingerDots(on: canvas)
         }
-        if let perform { return perform(action, canvas) }
-        return Self.defaultPerform(action, on: canvas)
+        let done = Self.perform(action, on: canvas)
+        let label = action == .undo ? (done ? "Undo" : "Nothing to undo") : (done ? "Redo" : "Nothing to redo")
+        pill.show(label, over: canvas)
+        return report(label, done)
     }
 
-    static func defaultPerform(_ action: Action, on canvas: PKCanvasView) -> Bool {
+    private func report(_ outcome: String, _ result: Bool) -> Bool {
+        // Keep "Undo" when a hold simply runs out of things to undo.
+        if self.outcome == nil { self.outcome = outcome }
+        return result
+    }
+
+    static func perform(_ action: Action, on canvas: PKCanvasView) -> Bool {
         guard let undo = canvas.undoManager else { return false }
         switch action {
         case .undo:
@@ -170,8 +180,6 @@ final class TouchUndoGestures: NSObject, UIGestureRecognizerDelegate {
             // Hold still while it rewinds: the page shouldn't drift or zoom under the fingers.
             canvas?.panGestureRecognizer.isEnabled = false
             canvas?.pinchGestureRecognizer?.isEnabled = false
-            haptics.prepare()
-            haptics.selectionChanged()
             burst?.cancel()
             burst = Task { [weak self] in
                 var step = 0
@@ -179,7 +187,6 @@ final class TouchUndoGestures: NSObject, UIGestureRecognizerDelegate {
                     try? await Task.sleep(for: .seconds(Self.burstInterval(step: step)))
                     guard !Task.isCancelled, let self else { return }
                     guard self.fire(action) else { break }
-                    self.haptics.selectionChanged()
                     step += 1
                 }
             }
@@ -189,7 +196,6 @@ final class TouchUndoGestures: NSObject, UIGestureRecognizerDelegate {
                 burst = nil
                 canvas?.panGestureRecognizer.isEnabled = true
                 canvas?.pinchGestureRecognizer?.isEnabled = true
-                onBurstEnded?()
             }
         default:
             break
@@ -216,14 +222,14 @@ final class TouchUndoGestures: NSObject, UIGestureRecognizerDelegate {
         return count
     }
 
+    /// A finger, pressed lightly or flat, rather than a palm or the side of the hand.
+    static func isFinger(radius: CGFloat) -> Bool { radius <= maxFingerRadius }
+
     // MARK: UIGestureRecognizerDelegate
 
     nonisolated func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
         MainActor.assumeIsolated {
-            guard gestureRecognizer !== pencilWatcher, gestureRecognizer !== hover else { return true }
-            // Palms and the side of the hand are big; fingertips are small.
-            return touch.majorRadius <= Self.maxFingerRadius
-                && !pencilWatcher.isBusy(quietPeriod: Self.pencilQuietPeriod)
+            Self.isFinger(radius: touch.majorRadius) && !watcher.pencilBusy(within: Self.pencilQuietPeriod)
         }
     }
 
@@ -233,60 +239,130 @@ final class TouchUndoGestures: NSObject, UIGestureRecognizerDelegate {
     }
 }
 
-/// Watches Pencil touches without ever recognizing, so finger gestures can tell when the Pencil is
-/// writing (or just lifted) and ignore the palm resting beside it.
-final class PencilActivityWatcher: UIGestureRecognizer {
-    private var activeTouches = 0
-    private var lastActivity: TimeInterval = 0
+/// Watches Pencil and finger touches without ever recognizing, so the undo gestures can tell when the
+/// Pencil is writing (or just lifted) and when a "finger" turns out to be a palm settling down.
+final class TouchWatcher: UIGestureRecognizer {
+    private var pencils = Set<ObjectIdentifier>()
+    private var fingers = Set<ObjectIdentifier>()
+    private var lastPencil: TimeInterval = 0
+    private var mostFingers = 0
+    private var largestRadius: CGFloat = 0
+    /// A contact that landed finger-sized has since spread to palm size.
+    private(set) var fingerBecamePalm = false
+    var onFingersLanded: (() -> Void)?
+    /// Called with a short description once two or more fingers have all lifted.
+    var onFingersLifted: ((String) -> Void)?
 
-    /// Pencil only, and never holds up or cancels touches for anyone else.
-    static func make() -> PencilActivityWatcher {
-        let watcher = PencilActivityWatcher(target: nil, action: nil)
-        watcher.allowedTouchTypes = [NSNumber(value: UITouch.TouchType.pencil.rawValue)]
+    /// Never holds up or cancels touches for anyone else.
+    static func make() -> TouchWatcher {
+        let watcher = TouchWatcher(target: nil, action: nil)
+        watcher.allowedTouchTypes = [UITouch.TouchType.pencil, .direct].map { NSNumber(value: $0.rawValue) }
         watcher.cancelsTouchesInView = false
         watcher.delaysTouchesBegan = false
         watcher.delaysTouchesEnded = false
         return watcher
     }
 
-    func noteActivity() {
-        lastActivity = ProcessInfo.processInfo.systemUptime
-    }
-
-    func isBusy(quietPeriod: TimeInterval) -> Bool {
-        activeTouches > 0 || ProcessInfo.processInfo.systemUptime - lastActivity < quietPeriod
+    func pencilBusy(within quietPeriod: TimeInterval) -> Bool {
+        !pencils.isEmpty || ProcessInfo.processInfo.systemUptime - lastPencil < quietPeriod
     }
 
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
-        activeTouches += touches.count
-        lastActivity = ProcessInfo.processInfo.systemUptime
+        for touch in touches {
+            if touch.type == .pencil {
+                pencils.insert(ObjectIdentifier(touch))
+                lastPencil = ProcessInfo.processInfo.systemUptime
+            } else {
+                if fingers.isEmpty {
+                    mostFingers = 0
+                    largestRadius = 0
+                    fingerBecamePalm = false
+                    onFingersLanded?()
+                }
+                fingers.insert(ObjectIdentifier(touch))
+                mostFingers = max(mostFingers, fingers.count)
+                largestRadius = max(largestRadius, touch.majorRadius)
+            }
+        }
     }
 
     override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent) {
-        lastActivity = ProcessInfo.processInfo.systemUptime
+        for touch in touches {
+            if touch.type == .pencil {
+                lastPencil = ProcessInfo.processInfo.systemUptime
+            } else {
+                let wasFinger = TouchUndoGestures.isFinger(radius: largestRadius)
+                largestRadius = max(largestRadius, touch.majorRadius)
+                if wasFinger, !TouchUndoGestures.isFinger(radius: largestRadius) { fingerBecamePalm = true }
+            }
+        }
     }
 
-    override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) {
-        lift(touches)
-    }
-
-    override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) {
-        lift(touches)
-    }
+    override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) { lift(touches) }
+    override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) { lift(touches) }
 
     private func lift(_ touches: Set<UITouch>) {
-        activeTouches = max(0, activeTouches - touches.count)
-        lastActivity = ProcessInfo.processInfo.systemUptime
-        if activeTouches == 0 { state = .failed }
+        let hadFingers = !fingers.isEmpty
+        for touch in touches {
+            if touch.type == .pencil { lastPencil = ProcessInfo.processInfo.systemUptime }
+            pencils.remove(ObjectIdentifier(touch))
+            fingers.remove(ObjectIdentifier(touch))
+        }
+        if hadFingers, fingers.isEmpty, mostFingers >= 2 {
+            onFingersLifted?("\(mostFingers) touches, biggest \(Int(largestRadius.rounded())) pt")
+        }
+        if pencils.isEmpty, fingers.isEmpty { state = .failed }
     }
 
+    /// Sizes are kept until the next finger lands: a tap is judged after the fingers have lifted.
     override func reset() {
         super.reset()
-        activeTouches = 0
+        pencils.removeAll()
+        fingers.removeAll()
     }
 
     override func canPrevent(_ preventedGestureRecognizer: UIGestureRecognizer) -> Bool { false }
     override func canBePrevented(by preventingGestureRecognizer: UIGestureRecognizer) -> Bool { false }
+}
+
+/// The little "Undo" label at the top of the page, like Procreate's.
+@MainActor
+final class GesturePill {
+    private let label = UILabel()
+    private var hideTask: Task<Void, Never>?
+
+    init() {
+        label.font = .preferredFont(forTextStyle: .footnote)
+        label.textColor = .systemBackground
+        label.backgroundColor = UIColor.label.withAlphaComponent(0.75)
+        label.textAlignment = .center
+        label.layer.cornerRadius = 14
+        label.clipsToBounds = true
+        label.isUserInteractionEnabled = false
+        label.accessibilityIdentifier = "gesture.pill"
+    }
+
+    func show(_ text: String, over canvas: UIView) {
+        guard let host = canvas.superview else { return }
+        if label.superview !== host { host.addSubview(label) }
+        host.bringSubviewToFront(label)
+        label.text = text
+        let width = label.intrinsicContentSize.width + 28
+        label.frame = CGRect(x: canvas.frame.midX - width / 2, y: canvas.frame.minY + 14, width: width, height: 28)
+        label.alpha = 1
+        hideTask?.cancel()
+        hideTask = Task { [label] in
+            try? await Task.sleep(for: .milliseconds(700))
+            guard !Task.isCancelled else { return }
+            UIView.animate(withDuration: 0.2) { label.alpha = 0 }
+        }
+    }
+}
+
+/// PencilKit's canvas without iPadOS's own three-finger editing gestures (tap for the edit bar, swipe or
+/// double-tap to undo), which would compete with three-finger redo.
+final class InkCanvasView: PKCanvasView {
+    override var editingInteractionConfiguration: UIEditingInteractionConfiguration { .none }
 }
 
 /// Attaches a `UIPencilInteraction` to a `PKCanvasView` so Apple Pencil barrel double-taps trigger Undo

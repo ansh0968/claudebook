@@ -124,7 +124,7 @@ final class RegionSelectionView: UIView {
 /// and split back out of the canvas after every edit. Paper sits under the ink and Claude's layer over it,
 /// as tiled views that exist only for pages near the screen.
 final class NotebookCanvasController: UIViewController, PKCanvasViewDelegate, PKToolPickerObserver {
-    let canvas = PKCanvasView()
+    let canvas = InkCanvasView()
     let toolPicker = PKToolPicker()
     private let paperContainer = UIView()
     private let claudeContainer = UIView()
@@ -1105,6 +1105,15 @@ final class NotebookCanvasController: UIViewController, PKCanvasViewDelegate, PK
             }
             applyDeferredCanvasChanges()
         }
+    }
+
+    /// UI tests can't address PencilKit's canvas, so give them a see-through spot over the page to press.
+    func addTouchTarget() {
+        let target = UIView(frame: CGRect(x: view.bounds.midX - 200, y: view.bounds.midY - 200, width: 400, height: 400))
+        target.isUserInteractionEnabled = false
+        target.isAccessibilityElement = true
+        target.accessibilityIdentifier = "canvas.touchTarget"
+        view.addSubview(target)
     }
 
     /// Used by the CI smoke test: known strokes so we can check coordinates survive the round trip. A circle

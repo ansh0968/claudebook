@@ -429,6 +429,7 @@ struct NotebookEditor: View {
             }
             Section {
                 Toggle(isOn: $pencilOnly) { Label("Draw with Apple Pencil only", systemImage: "applepencil") }
+                    .accessibilityIdentifier("editor.pencilOnly")
                 GestureToggles(barrelUndo: $pencilDoubleTapUndo, idPrefix: "editor")
                 Toggle(isOn: $snapShapes) { Label("Hold to snap shapes", systemImage: "circle.square") }
                     .accessibilityIdentifier("editor.snapShapes")
@@ -768,6 +769,7 @@ struct NotebookEditor: View {
         }
         // UI tests draw with a simulated finger, which PencilKit ignores in pencil-only mode.
         if env["CLAUDEBOOK_TEST_FINGER_INK"] == "1" { pencilOnly = false }
+        if env["CLAUDEBOOK_TEST_TOUCH_TARGET"] == "1" { controller.addTouchTarget() }
         if env["CLAUDEBOOK_TEST_SHAPES"] == "1" {
             Task {
                 try? await Task.sleep(for: .seconds(1.5))
@@ -1078,6 +1080,7 @@ struct GestureToggles: View {
     let idPrefix: String
     @AppStorage(PencilSettings.twoFingerUndoKey) private var twoFingerUndo = true
     @AppStorage(PencilSettings.threeFingerRedoKey) private var threeFingerRedo = true
+    @AppStorage(TouchUndoGestures.lastReportKey) private var lastTouch = ""
     @AppStorage(PencilSettings.scribbleEraseKey) private var scribbleErase = false
 
     var body: some View {
@@ -1085,6 +1088,7 @@ struct GestureToggles: View {
             .accessibilityIdentifier("\(idPrefix).twoFingerUndo")
         Toggle(isOn: $threeFingerRedo) { Label("Three-finger tap to redo, hold to keep redoing", systemImage: "hand.raised") }
             .accessibilityIdentifier("\(idPrefix).threeFingerRedo")
+        if !lastTouch.isEmpty { Text("Last touch: \(lastTouch)") }
         Toggle(isOn: $barrelUndo) { Label("Double-tap Pencil barrel to undo", systemImage: "applepencil") }
             .accessibilityIdentifier("\(idPrefix).pencilDoubleTapUndo")
         Toggle(isOn: $scribbleErase) { Label("Scribble to erase", systemImage: "scribble") }
