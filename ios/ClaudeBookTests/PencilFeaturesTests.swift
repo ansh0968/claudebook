@@ -7,8 +7,8 @@ import XCTest
 @MainActor
 final class PencilFeaturesTests: XCTestCase {
     private let settingKeys = [
-        PencilSettings.doubleTapUndoKey, PencilSettings.fingerDoubleTapUndoKey,
-        PencilSettings.pencilTipDoubleTapUndoKey, PencilSettings.scribbleEraseKey,
+        PencilSettings.doubleTapUndoKey, PencilSettings.twoFingerUndoKey,
+        PencilSettings.threeFingerRedoKey, PencilSettings.scribbleEraseKey,
     ]
 
     override func setUp() {
@@ -184,21 +184,100 @@ final class PencilFeaturesTests: XCTestCase {
 
     func testScribbleToEraseFollowsSetting() {
         let eraser = ScribbleEraser()
+        XCTAssertFalse(eraser.isEnabled, "Scribble erase is off unless turned on")
+        PencilSettings.isScribbleEraseEnabled = true
         XCTAssertTrue(eraser.isEnabled)
         PencilSettings.isScribbleEraseEnabled = false
         XCTAssertFalse(eraser.isEnabled)
-        PencilSettings.isScribbleEraseEnabled = true
-        XCTAssertTrue(eraser.isEnabled)
     }
 
-    func testGestureDefaultsLeavePencilBarrelToTheSystem() {
+    func testGestureDefaultsAreProcreateStyleWithNoPencilErasing() {
         XCTAssertFalse(PencilSettings.isDoubleTapUndoEnabled)
-        XCTAssertTrue(PencilSettings.isFingerDoubleTapUndoEnabled)
-        XCTAssertTrue(PencilSettings.isPencilTipDoubleTapUndoEnabled)
-        XCTAssertTrue(PencilSettings.isScribbleEraseEnabled)
+        XCTAssertTrue(PencilSettings.isTwoFingerUndoEnabled)
+        XCTAssertTrue(PencilSettings.isThreeFingerRedoEnabled)
+        XCTAssertFalse(PencilSettings.isScribbleEraseEnabled)
+        // The old "on" value of scribble erase must not carry over to this build.
+        UserDefaults.standard.set(true, forKey: "scribbleToErase")
+        defer { UserDefaults.standard.removeObject(forKey: "scribbleToErase") }
+        XCTAssertFalse(PencilSettings.isScribbleEraseEnabled)
     }
 
-    func testScreenDoubleTapFindsOnlyFreshTapDots() {
+    func testTouchUndoGesturesUseTwoAndThreeFingers() {
+        let gestures = TouchUndoGestures()
+        XCTAssertEqual(gestures.undoTap.numberOfTouchesRequired, 2)
+        XCTAssertEqual(gestures.undoHold.numberOfTouchesRequired, 2)
+        XCTAssertEqual(gestures.redoTap.numberOfTouchesRequired, 3)
+        XCTAssertEqual(gestures.redoHold.numberOfTouchesRequired, 3)
+        XCTAssertEqual(gestures.undoHold.minimumPressDuration, TouchUndoGestures.holdDelay, accuracy: 0.001)
+        let canvas = PKCanvasView()
+        gestures.attach(to: canvas)
+        let attached = canvas.gestureRecognizers ?? []
+        for recognizer in [gestures.undoTap, gestures.undoHold, gestures.redoTap, gestures.redoHold] as [UIGestureRecognizer] {
+            XCTAssertTrue(attached.contains { $0 === recognizer })
+        }
+    }
+
+    func testFlatFingersCountAndRestingHandsDoNot() {
+        // Radii measured on an iPad: light tap, finger pressed flat, hand resting to write.
+        for finger in [12, 25.75, 51, 64.39] as [CGFloat] { XCTAssertTrue(TouchUndoGestures.isFinger(radius: finger), "\(finger)") }
+        for hand in [115, 270] as [CGFloat] { XCTAssertFalse(TouchUndoGestures.isFinger(radius: hand), "\(hand)") }
+    }
+
+    func testCanvasTurnsOffTheSystemThreeFingerGestures() {
+        XCTAssertEqual(NotebookCanvasController().canvas.editingInteractionConfiguration, .none)
+    }
+
+    func testHoldBurstSpeedsUpAndStaysBounded() {
+        var previous = TouchUndoGestures.burstInterval(step: 0)
+        XCTAssertEqual(previous, TouchUndoGestures.burstStartInterval, accuracy: 0.0001)
+        for step in 1..<40 {
+            let interval = TouchUndoGestures.burstInterval(step: step)
+            XCTAssertLessThanOrEqual(interval, previous)
+            XCTAssertGreaterThanOrEqual(interval, TouchUndoGestures.burstMinInterval)
+            previous = interval
+        }
+        XCTAssertEqual(previous, TouchUndoGestures.burstMinInterval, accuracy: 0.0001)
+        // Holding for 3 seconds rewinds a lot, but not the whole notebook in a blink.
+        var elapsed = 0.0, steps = 1
+        while elapsed + TouchUndoGestures.burstInterval(step: steps - 1) <= 3 {
+            elapsed += TouchUndoGestures.burstInterval(step: steps - 1)
+            steps += 1
+        }
+        XCTAssertGreaterThan(steps, 25)
+        XCTAssertLessThan(steps, 70)
+    }
+
+    func testTouchUndoAndRedoStepThroughTheCanvasHistory() {
+        let page = Page.blank(background: .lined)
+        defer { LocalDrawings.remove([page.id]) }
+        LocalDrawings.save(PKDrawing(), pageId: page.id)
+        let notebook = Notebook(id: UUID().uuidString, title: "Touch undo", pages: [page],
+                                createdAt: page.updatedAt, updatedAt: page.updatedAt)
+        let controller = NotebookCanvasController()
+        controller.loadViewIfNeeded()
+        controller.setNotebook(notebook)
+        let canvas = controller.canvas
+
+        controller.applyUserStroke(makeStroke(polyline([CGPoint(x: 120, y: 300), CGPoint(x: 380, y: 300)])))
+        controller.applyUserStroke(makeStroke(polyline([CGPoint(x: 120, y: 600), CGPoint(x: 380, y: 600)])))
+        XCTAssertEqual(canvas.drawing.strokes.count, 2)
+
+        XCTAssertTrue(TouchUndoGestures.perform(.undo, on: canvas))
+        XCTAssertEqual(canvas.drawing.strokes.count, 1)
+        XCTAssertTrue(TouchUndoGestures.perform(.redo, on: canvas))
+        XCTAssertEqual(canvas.drawing.strokes.count, 2)
+        // A held burst keeps going until there's nothing left, then reports it so the burst stops.
+        XCTAssertTrue(TouchUndoGestures.perform(.undo, on: canvas))
+        XCTAssertTrue(TouchUndoGestures.perform(.undo, on: canvas))
+        XCTAssertEqual(canvas.drawing.strokes.count, 0)
+        XCTAssertFalse(TouchUndoGestures.perform(.undo, on: canvas))
+        XCTAssertTrue(TouchUndoGestures.perform(.redo, on: canvas))
+        XCTAssertTrue(TouchUndoGestures.perform(.redo, on: canvas))
+        XCTAssertFalse(TouchUndoGestures.perform(.redo, on: canvas))
+        XCTAssertEqual(canvas.drawing.strokes.count, 2)
+    }
+
+    func testFingerDrawingDotsLeftByTheGestureAreFound() {
         let now = Date()
         func dot(_ p: CGPoint, age: TimeInterval = 0) -> PKStroke {
             let point = PKStrokePoint(location: p, timeOffset: 0, size: CGSize(width: 4, height: 4),
@@ -207,12 +286,10 @@ final class PencilFeaturesTests: XCTestCase {
                             path: PKStrokePath(controlPoints: [point, point], creationDate: now.addingTimeInterval(-age)))
         }
         let line = makeStroke(polyline([CGPoint(x: 100, y: 200), CGPoint(x: 320, y: 200)]))
-        let pair = ScreenDoubleTapUndo.trailingTapDots(in: [line, dot(CGPoint(x: 50, y: 50)), dot(CGPoint(x: 52, y: 51))], now: now)
-        XCTAssertEqual(pair.count, 2)
-        XCTAssertLessThanOrEqual(pair[0].distance(to: pair[1]), ScreenDoubleTapUndo.maxPencilTapSpread)
-        // An old full stop is not a tap dot, and a real stroke stops the search.
-        XCTAssertEqual(ScreenDoubleTapUndo.trailingTapDots(in: [dot(CGPoint(x: 50, y: 50), age: 5)], now: now).count, 0)
-        XCTAssertEqual(ScreenDoubleTapUndo.trailingTapDots(in: [dot(CGPoint(x: 50, y: 50)), line], now: now).count, 0)
+        XCTAssertEqual(TouchUndoGestures.freshDots(in: [line, dot(CGPoint(x: 50, y: 50))], now: now), 1)
+        // An old full stop is not a gesture dot, and a real stroke stops the search.
+        XCTAssertEqual(TouchUndoGestures.freshDots(in: [dot(CGPoint(x: 50, y: 50), age: 5)], now: now), 0)
+        XCTAssertEqual(TouchUndoGestures.freshDots(in: [dot(CGPoint(x: 50, y: 50)), line], now: now), 0)
     }
 
     func testScribbleDetectionRejectsLinesCornersShapesArrowsAndDots() {
@@ -294,6 +371,7 @@ final class PencilFeaturesTests: XCTestCase {
     // MARK: - 2. Stroke Intersection & Removal
 
     func testStrokeIntersectionRemovesTouchedSubsetAndPreservesEmptySpaceScribbles() {
+        PencilSettings.isScribbleEraseEnabled = true
         let page = Page.blank(background: .lined)
         defer { LocalDrawings.remove([page.id]) }
         LocalDrawings.save(PKDrawing(), pageId: page.id)
@@ -353,6 +431,7 @@ final class PencilFeaturesTests: XCTestCase {
     }
 
     func testScribbleEraseIntersectsTransformedStrokesOnLaterNotebookPages() {
+        PencilSettings.isScribbleEraseEnabled = true
         let page1 = Page.blank(background: .lined)
         let page2 = Page.blank(background: .grid)
         let ids = [page1.id, page2.id]
@@ -396,6 +475,7 @@ final class PencilFeaturesTests: XCTestCase {
     // MARK: - 3. Undo & Redo Restoration Across All Canvases
 
     func testScribbleUndoAndRedoRestorePersistedInkOnNotebookCanvasController() {
+        PencilSettings.isScribbleEraseEnabled = true
         let page = Page.blank(background: .lined)
         defer { LocalDrawings.remove([page.id]) }
         LocalDrawings.save(PKDrawing(), pageId: page.id)
@@ -443,6 +523,7 @@ final class PencilFeaturesTests: XCTestCase {
     }
 
     func testScribbleUndoAndRedoRestorePersistedInkOnRoughCanvasHostWithIsolatedUndoManager() {
+        PencilSettings.isScribbleEraseEnabled = true
         let pageId = "rough-test-" + UUID().uuidString
         defer { RoughStore.remove([pageId]) }
 

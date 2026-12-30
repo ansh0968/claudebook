@@ -122,6 +122,58 @@ final class StudyFlowTests: XCTestCase {
         let _: SmokeOK = try await api.request("notebooks/\(notebook.id)", method: "DELETE")
     }
 
+    /// Real multi-touch on real ink: two-finger tap undoes, three-finger tap redoes, a two-finger hold keeps undoing.
+    @MainActor
+    func testTwoAndThreeFingerGesturesUndoAndRedo() async throws {
+        let notebook: SmokeNotebook = try await api.request("notebooks", method: "POST", body: ["title": "Touch undo", "pages": 1])
+        let page = try XCTUnwrap(notebook.pages.first)
+        try await api.setView(notebook: notebook.id, page: page.id)
+        let app = launch(extra: ["CLAUDEBOOK_TEST_FINGER_INK": "1", "CLAUDEBOOK_TEST_TOUCH_TARGET": "1"])
+        defer { app.terminate() }
+        try requireReady(app.buttons["editor.askClaude"])
+        let target = app.descendants(matching: .any)["canvas.touchTarget"]
+        XCTAssertTrue(target.waitForExistence(timeout: 5))
+        try await Task.sleep(for: .seconds(1))
+
+        for i in 0..<6 {
+            let y = 0.15 + Double(i) * 0.13
+            target.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: y))
+                .press(forDuration: 0.05, thenDragTo: target.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: y)))
+        }
+        try await expectStrokes(6, notebook: notebook.id, "six lines drawn")
+
+        // Back to how it's really used: fingers only do gestures.
+        app.buttons["Notebook options"].tap()
+        let pencilOnly = app.buttons["editor.pencilOnly"]
+        XCTAssertTrue(pencilOnly.waitForExistence(timeout: 3))
+        pencilOnly.tap()
+        try await Task.sleep(for: .seconds(1))
+
+        target.tap(withNumberOfTaps: 1, numberOfTouches: 2)
+        try await expectStrokes(5, notebook: notebook.id, "two-finger tap undoes one")
+        target.tap(withNumberOfTaps: 1, numberOfTouches: 3)
+        try await expectStrokes(6, notebook: notebook.id, "three-finger tap redoes it")
+        // XCTest has no two-finger press, but a tiny, very slow turn keeps two fingers down for about 2 s.
+        target.rotate(0.02, withVelocity: 0.01)
+        saveScreenshot("26-touch-undo-hold")
+        try await expectStrokes(0, notebook: notebook.id, "two-finger hold undoes everything")
+        let _: SmokeOK = try await api.request("notebooks/\(notebook.id)", method: "DELETE")
+    }
+
+    private func expectStrokes(_ count: Int, notebook: String, _ what: String) async throws {
+        var last: Int?
+        for _ in 0..<60 {
+            do {
+                let current: SmokeNotebook = try await api.request("notebooks/\(notebook)")
+                last = current.pages.first?.strokeCount
+            } catch let error as URLError where error.code == .timedOut {}
+            if last == count { return }
+            try await Task.sleep(for: .milliseconds(250))
+        }
+        XCTFail("\(what): expected \(count) strokes, the server has \(last.map(String.init) ?? "none")")
+        throw SmokeError.notReady
+    }
+
     @MainActor
     func testRoughWorkDrawerAddsSheetsTucksAwayAndDeletes() async throws {
         let notebook: SmokeNotebook = try await api.request("notebooks", method: "POST", body: ["title": "Rough work", "pages": 1])
@@ -747,7 +799,7 @@ private struct SmokeList: Decodable { var notebooks: [SmokeNotebook]; var view: 
 private struct SmokeView: Decodable { var notebookId: String?; var pageId: String? }
 private struct SmokeNotebook: Decodable { var id: String; var title: String; var pages: [SmokePage]; var folderId: String?; var scratch: Bool?; var expiresAt: String? }
 private struct SmokeFolder: Decodable { var id: String; var name: String }
-private struct SmokePage: Decodable { var id: String; var background: String?; var paper: String?; var snapshotVersion: Int?; var paperSnapshotStale: Bool?; var claudeLayer: [SmokeItem]; var doubts: [SmokeDoubt]? }
+private struct SmokePage: Decodable { var id: String; var background: String?; var paper: String?; var strokeCount: Int?; var snapshotVersion: Int?; var paperSnapshotStale: Bool?; var claudeLayer: [SmokeItem]; var doubts: [SmokeDoubt]? }
 private struct SmokeItem: Decodable { var id: String; var type: String; var text: String?; var revealed: Bool?; var poster: String?; var logs: [String]? }
 private struct SmokeDoubt: Decodable { var id: String; var pageId: String; var region: SmokeRegion; var rough: SmokeRoughDoubt? }
 private struct SmokeRoughDoubt: Decodable { var sheetNumber: Int; var region: SmokeRegion }

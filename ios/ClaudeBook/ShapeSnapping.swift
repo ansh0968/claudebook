@@ -61,7 +61,9 @@ final class ShapeSnapper: NSObject {
     let overlay = ShapeEditOverlay()
 
     private var tracking = false
-    private var strokesAtStart = 0
+    /// Strokes on the canvas before the one being drawn. Counted only once a hold is detected: reading
+    /// the whole notebook's strokes at every pen-down made the start of each stroke lag on big notebooks.
+    private var strokesAtStart: Int?
     private var points: [CGPoint] = []
     private var holdAnchor = CGPoint.zero
     private var holdTask: Task<Void, Never>?
@@ -123,7 +125,7 @@ final class ShapeSnapper: NSObject {
             endEditing()
             tracking = enabled && canvas.tool is PKInkingTool
             guard tracking else { return }
-            strokesAtStart = canvas.drawing.strokes.count
+            strokesAtStart = nil
             points = [notebookPoint(gesture)]
             holdAnchor = gesture.location(in: overlay)
             heldShape = nil
@@ -147,7 +149,8 @@ final class ShapeSnapper: NSObject {
             heldShape = nil
             pendingToken += 1
             let token = pendingToken
-            pending = (strokesAtStart, shape, token)
+            guard let count = strokesAtStart else { return }
+            pending = (count, shape, token)
             // PencilKit adds the stroke around the time the gesture ends; take whichever comes first.
             finishSnap()
             Task {
@@ -174,6 +177,8 @@ final class ShapeSnapper: NSObject {
         holdTask = Task {
             try? await Task.sleep(for: Self.holdDelay)
             guard !Task.isCancelled, self.tracking, let shape = ShapeRecognizer.recognize(self.points) else { return }
+            // The live stroke isn't part of the drawing until the pen lifts.
+            if self.strokesAtStart == nil { self.strokesAtStart = self.canvas?.drawing.strokes.count }
             self.heldShape = shape
             self.showPreview(shape)
             UIImpactFeedbackGenerator(style: .light).impactOccurred()

@@ -487,10 +487,10 @@ final class RoughCanvasHost: UIView, PKCanvasViewDelegate {
     /// Sheets are drawn in a fixed space and scaled to the drawer's width, so ink stays put on rotation.
     static let sheetSize = RoughGeometry.size
 
-    let canvas = PKCanvasView()
+    let canvas = InkCanvasView()
     let scribbleEraser = ScribbleEraser()
     let pencilDoubleTap = PencilDoubleTapInteraction()
-    let screenDoubleTap = ScreenDoubleTapUndo()
+    let touchUndo = TouchUndoGestures()
     private let canvasUndoManager = UndoManager()
     private let paper = RoughPaperView()
     private let doubtsOverlay = RoughDoubtsOverlayView()
@@ -540,7 +540,7 @@ final class RoughCanvasHost: UIView, PKCanvasViewDelegate {
             }
         }
         pencilDoubleTap.attach(to: canvas)
-        screenDoubleTap.attach(to: canvas)
+        touchUndo.attach(to: canvas)
         canvas.accessibilityIdentifier = "rough.canvas"
     }
 
