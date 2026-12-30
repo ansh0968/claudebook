@@ -1,8 +1,12 @@
 name: Retry runs that got no Mac
 
 # GitHub cancels a job after about 15 minutes if it has no free Mac. This puts those runs back
-# in the queue, up to 20 attempts over 2 days. Scheduled workflows only run from main.
+# in the queue as soon as they are cancelled, up to 40 attempts over 2 days. The schedule is only
+# a backup: GitHub can start scheduled workflows hours late. Both only work from main.
 on:
+  workflow_run:
+    workflows: ["iPad smoke test", "Build iPad app"]
+    types: [completed]
   schedule:
     - cron: "7,27,47 * * * *"
   workflow_dispatch:
@@ -17,6 +21,7 @@ permissions:
 
 jobs:
   retry:
+    if: ${{ github.event_name != 'workflow_run' || github.event.workflow_run.conclusion != 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

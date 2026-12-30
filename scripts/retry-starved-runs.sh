@@ -4,7 +4,7 @@
 # Usage: GH_TOKEN=... scripts/retry-starved-runs.sh [--dry-run]
 set -uo pipefail
 REPO=${GITHUB_REPOSITORY:-ansh0968/claudebook}
-MAX_ATTEMPTS=20
+MAX_ATTEMPTS=40
 SINCE=$(date -u -d '2 days ago' +%Y-%m-%dT%H:%M:%SZ)
 [ "${1:-}" = --dry-run ] && DRY=1 || DRY=
 
