@@ -1,0 +1,74 @@
+name: Pick a Mac
+
+# Decides where an iOS job runs: our own Mac mini when it is on, otherwise GitHub's Macs.
+# GitHub has no built-in fallback (a job for an offline self-hosted runner just waits), so this
+# starts the tiny "Mac ping" workflow and falls back if the Mac doesn't answer in time.
+on:
+  workflow_call:
+    inputs:
+      runner:
+        description: "auto, mac or github"
+        type: string
+        default: auto
+    outputs:
+      runner:
+        description: "Label for runs-on"
+        value: ${{ jobs.pick.outputs.runner }}
+
+jobs:
+  pick:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    outputs:
+      runner: ${{ steps.pick.outputs.runner }}
+    steps:
+      - id: pick
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          WANT: ${{ inputs.runner || 'auto' }}
+          # Only the owner's own work goes to the Mac. The Mac enforces the same rule itself.
+          OURS: ${{ github.actor == github.repository_owner && github.triggering_actor == github.repository_owner && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
+          NONCE: ${{ github.run_id }}-${{ github.run_attempt }}
+        run: |
+          use() { echo "runner=$1" >> "$GITHUB_OUTPUT"; echo "::notice title=Test machine::$2"; exit 0; }
+          hosted() { use macos-15 "GitHub's Mac ($1)"; }
+          mac() { use claudebook-mac "Mac mini ($1)"; }
+
+          # True while the Mac is in the middle of one of our jobs, when a ping can't get through.
+          mac_busy() {
+            local wf run
+            for wf in ios-smoke.yml build-ios.yml; do
+              for run in $(gh api "repos/$GH_REPO/actions/workflows/$wf/runs?status=in_progress&per_page=20" -q '.workflow_runs[].id'); do
+                gh api "repos/$GH_REPO/actions/runs/$run/jobs" \
+                  -q '.jobs[] | select(.status == "in_progress" and (.labels | index("claudebook-mac"))) | .id' | grep -q . && return 0
+              done
+            done
+            return 1
+          }
+
+          [ "$OURS" = true ] || hosted "not started by the repo owner"
+          [ "$WANT" = github ] && hosted "asked for"
+          [ "$WANT" = mac ] && mac "asked for, waits until it is on"
+
+          gh api -X POST "repos/$GH_REPO/actions/workflows/mac-ping.yml/dispatches" -f ref=main -f "inputs[nonce]=$NONCE" \
+            || hosted "could not ping the Mac mini"
+          PING= STATE=
+          for _ in $(seq 1 18); do
+            sleep 5
+            if [ -z "$PING" ]; then
+              PING=$(gh api "repos/$GH_REPO/actions/workflows/mac-ping.yml/runs?per_page=30" \
+                -q "[.workflow_runs[] | select(.display_title == \"Mac ping $NONCE\")][0].id // empty" || true)
+              [ -n "$PING" ] || continue
+            fi
+            STATE=$(gh api "repos/$GH_REPO/actions/runs/$PING" -q '.status + "/" + (.conclusion // "")' || true)
+            case "$STATE" in
+              completed/success) mac "it is on" ;;
+              completed/*) hosted "the Mac mini failed its health check, see run $PING" ;;
+            esac
+          done
+          [ -z "$PING" ] || gh api -X POST "repos/$GH_REPO/actions/runs/$PING/cancel" > /dev/null || true
+          mac_busy && mac "busy, queued behind its current job"
+          hosted "the Mac mini is off or asleep"

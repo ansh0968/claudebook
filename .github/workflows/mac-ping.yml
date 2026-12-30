@@ -1,0 +1,27 @@
+name: Mac ping
+
+# A few-second "are you there?" job for the self-hosted Mac mini. pick-mac.yml starts it, and only
+# sends the real tests to the Mac if this finishes quickly. Always run from main.
+run-name: Mac ping ${{ inputs.nonce }}
+on:
+  workflow_dispatch:
+    inputs:
+      nonce:
+        description: "Label so the caller can find this run"
+        default: manual
+
+permissions: {}
+
+jobs:
+  ping:
+    runs-on: claudebook-mac
+    timeout-minutes: 3
+    steps:
+      - name: Check Xcode, the iOS simulator and free space
+        run: |
+          sw_vers; xcodebuild -version
+          for tool in jq typst pdftotext xcodegen; do command -v "$tool" || { echo "missing $tool"; exit 1; }; done
+          xcrun simctl list runtimes available | grep -q '^iOS' || { echo "no iOS simulator runtime"; exit 1; }
+          free=$(df -g "$HOME" | awk 'NR==2 {print $4}')
+          echo "${free} GB free"
+          [ "$free" -ge 10 ] || { echo "less than 10 GB free"; exit 1; }
