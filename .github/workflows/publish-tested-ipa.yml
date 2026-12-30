@@ -1,0 +1,29 @@
+# Temporary: publishes the IPA that PR #39's passing build already made, without needing a Mac.
+name: Publish tested IPA
+on:
+  push:
+    branches: [claude/project-thread-z28bxg]
+    paths: [".github/workflows/publish-tested-ipa.yml"]
+permissions:
+  contents: write
+  actions: read
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RUN: "52732958434"
+      SHA: eadea6c12a033a29b19614b8d5c6b2332c29382d
+    steps:
+      - run: |
+          set -euo pipefail
+          test "$(gh api "repos/$GH_REPO/actions/runs/$RUN" --jq '.head_sha + " " + .conclusion')" = "$SHA success"
+          gh run download "$RUN" -n ClaudeBook-ipa
+          unzip -p ClaudeBook.ipa Payload/ClaudeBook.app/Info.plist > Info.plist
+          python3 -c 'import plistlib; p=plistlib.load(open("Info.plist","rb")); assert p["CFBundleShortVersionString"]=="0.1.116", p; print("version ok")'
+          gh release delete test-build -y --cleanup-tag || true
+          gh release create test-build ClaudeBook.ipa --prerelease --target "$SHA" \
+            --title "ClaudeBook test build 0.1.116 (claude/project-thread-z28bxg)" \
+            --notes "Test build of PR #39 at ${SHA::7}. Not the stable release."
