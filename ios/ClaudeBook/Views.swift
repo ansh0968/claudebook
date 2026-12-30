@@ -528,7 +528,9 @@ struct NotebookEditor: View {
         controller.onToolPickerVisibilityChange = { visible in toolPickerVisible = visible }
         toolPickerVisible = controller.toolPicker.isVisible
         controller.setViewReportingEnabled(scenePhase == .active)
-        controller.onSyncState = { s in sync = s }
+        // Only re-render the editor when the state really changes; one pause in writing used to
+        // report it four or five times, each re-evaluating the whole editor mid-sentence.
+        controller.onSyncState = { s in if sync != s { sync = s } }
         controller.onPageChange = { i in
             index = i
             askingRough = false
@@ -1074,15 +1076,15 @@ struct PageThumbnail: View {
 struct GestureToggles: View {
     @Binding var barrelUndo: Bool
     let idPrefix: String
-    @AppStorage(PencilSettings.fingerDoubleTapUndoKey) private var fingerUndo = true
-    @AppStorage(PencilSettings.pencilTipDoubleTapUndoKey) private var pencilTipUndo = true
-    @AppStorage(PencilSettings.scribbleEraseKey) private var scribbleErase = true
+    @AppStorage(PencilSettings.twoFingerUndoKey) private var twoFingerUndo = true
+    @AppStorage(PencilSettings.threeFingerRedoKey) private var threeFingerRedo = true
+    @AppStorage(PencilSettings.scribbleEraseKey) private var scribbleErase = false
 
     var body: some View {
-        Toggle(isOn: $fingerUndo) { Label("Double-tap screen with finger to undo", systemImage: "hand.tap") }
-            .accessibilityIdentifier("\(idPrefix).fingerDoubleTapUndo")
-        Toggle(isOn: $pencilTipUndo) { Label("Double-tap screen with Pencil to undo", systemImage: "pencil.tip") }
-            .accessibilityIdentifier("\(idPrefix).pencilTipDoubleTapUndo")
+        Toggle(isOn: $twoFingerUndo) { Label("Two-finger tap to undo, hold to keep undoing", systemImage: "hand.tap") }
+            .accessibilityIdentifier("\(idPrefix).twoFingerUndo")
+        Toggle(isOn: $threeFingerRedo) { Label("Three-finger tap to redo, hold to keep redoing", systemImage: "hand.raised") }
+            .accessibilityIdentifier("\(idPrefix).threeFingerRedo")
         Toggle(isOn: $barrelUndo) { Label("Double-tap Pencil barrel to undo", systemImage: "applepencil") }
             .accessibilityIdentifier("\(idPrefix).pencilDoubleTapUndo")
         Toggle(isOn: $scribbleErase) { Label("Scribble to erase", systemImage: "scribble") }
