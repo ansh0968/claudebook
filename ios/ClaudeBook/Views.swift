@@ -429,6 +429,7 @@ struct NotebookEditor: View {
             }
             Section {
                 Toggle(isOn: $pencilOnly) { Label("Draw with Apple Pencil only", systemImage: "applepencil") }
+                    .accessibilityIdentifier("editor.pencilOnly")
                 GestureToggles(barrelUndo: $pencilDoubleTapUndo, idPrefix: "editor")
                 Toggle(isOn: $snapShapes) { Label("Hold to snap shapes", systemImage: "circle.square") }
                     .accessibilityIdentifier("editor.snapShapes")
@@ -528,7 +529,9 @@ struct NotebookEditor: View {
         controller.onToolPickerVisibilityChange = { visible in toolPickerVisible = visible }
         toolPickerVisible = controller.toolPicker.isVisible
         controller.setViewReportingEnabled(scenePhase == .active)
-        controller.onSyncState = { s in sync = s }
+        // Only re-render the editor when the state really changes; one pause in writing used to
+        // report it four or five times, each re-evaluating the whole editor mid-sentence.
+        controller.onSyncState = { s in if sync != s { sync = s } }
         controller.onPageChange = { i in
             index = i
             askingRough = false
@@ -766,6 +769,7 @@ struct NotebookEditor: View {
         }
         // UI tests draw with a simulated finger, which PencilKit ignores in pencil-only mode.
         if env["CLAUDEBOOK_TEST_FINGER_INK"] == "1" { pencilOnly = false }
+        if env["CLAUDEBOOK_TEST_TOUCH_TARGET"] == "1" { controller.addTouchTarget() }
         if env["CLAUDEBOOK_TEST_SHAPES"] == "1" {
             Task {
                 try? await Task.sleep(for: .seconds(1.5))
@@ -1074,15 +1078,17 @@ struct PageThumbnail: View {
 struct GestureToggles: View {
     @Binding var barrelUndo: Bool
     let idPrefix: String
-    @AppStorage(PencilSettings.fingerDoubleTapUndoKey) private var fingerUndo = true
-    @AppStorage(PencilSettings.pencilTipDoubleTapUndoKey) private var pencilTipUndo = true
-    @AppStorage(PencilSettings.scribbleEraseKey) private var scribbleErase = true
+    @AppStorage(PencilSettings.twoFingerUndoKey) private var twoFingerUndo = true
+    @AppStorage(PencilSettings.threeFingerRedoKey) private var threeFingerRedo = true
+    @AppStorage(TouchUndoGestures.lastReportKey) private var lastTouch = ""
+    @AppStorage(PencilSettings.scribbleEraseKey) private var scribbleErase = false
 
     var body: some View {
-        Toggle(isOn: $fingerUndo) { Label("Double-tap screen with finger to undo", systemImage: "hand.tap") }
-            .accessibilityIdentifier("\(idPrefix).fingerDoubleTapUndo")
-        Toggle(isOn: $pencilTipUndo) { Label("Double-tap screen with Pencil to undo", systemImage: "pencil.tip") }
-            .accessibilityIdentifier("\(idPrefix).pencilTipDoubleTapUndo")
+        Toggle(isOn: $twoFingerUndo) { Label("Two-finger tap to undo, hold to keep undoing", systemImage: "hand.tap") }
+            .accessibilityIdentifier("\(idPrefix).twoFingerUndo")
+        Toggle(isOn: $threeFingerRedo) { Label("Three-finger tap to redo, hold to keep redoing", systemImage: "hand.raised") }
+            .accessibilityIdentifier("\(idPrefix).threeFingerRedo")
+        if !lastTouch.isEmpty { Text("Last touch: \(lastTouch)") }
         Toggle(isOn: $barrelUndo) { Label("Double-tap Pencil barrel to undo", systemImage: "applepencil") }
             .accessibilityIdentifier("\(idPrefix).pencilDoubleTapUndo")
         Toggle(isOn: $scribbleErase) { Label("Scribble to erase", systemImage: "scribble") }

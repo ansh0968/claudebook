@@ -124,7 +124,7 @@ final class RegionSelectionView: UIView {
 /// and split back out of the canvas after every edit. Paper sits under the ink and Claude's layer over it,
 /// as tiled views that exist only for pages near the screen.
 final class NotebookCanvasController: UIViewController, PKCanvasViewDelegate, PKToolPickerObserver {
-    let canvas = PKCanvasView()
+    let canvas = InkCanvasView()
     let toolPicker = PKToolPicker()
     private let paperContainer = UIView()
     private let claudeContainer = UIView()
@@ -143,7 +143,7 @@ final class NotebookCanvasController: UIViewController, PKCanvasViewDelegate, PK
     let shapes = ShapeSnapper()
     let scribbleEraser = ScribbleEraser()
     let pencilDoubleTap = PencilDoubleTapInteraction()
-    let screenDoubleTap = ScreenDoubleTapUndo()
+    let touchUndo = TouchUndoGestures()
     private let canvasUndoManager = UndoManager()
 
     override var undoManager: UndoManager? { canvasUndoManager }
@@ -158,6 +158,8 @@ final class NotebookCanvasController: UIViewController, PKCanvasViewDelegate, PK
     private var commitTask: Task<Void, Never>?
     private var canvasSettledTask: Task<Void, Never>?
     private var usingCanvasTool = false
+    /// A save came due while the Pencil was down; do it once the stroke ends.
+    private var commitAfterStroke = false
     private var deferredNotebook: Notebook?
     private var deferredDeletedPageIds: Set<String> = []
     private var deferredRevealPageId: String?
@@ -200,6 +202,8 @@ final class NotebookCanvasController: UIViewController, PKCanvasViewDelegate, PK
     private static let footerInset: CGFloat = 140
     private static let pullDistance: CGFloat = 70
     private static let inkCommitDelay: Duration = .milliseconds(350)
+    /// Saving splits the whole notebook's ink into pages, so wait for a real pause in writing.
+    private static let saveDelay: Duration = .milliseconds(600)
     private static let doubleTapToolGuardWindow: TimeInterval = 0.08
 
     private(set) var trackedTool: PKTool = PKInkingTool(.pen, color: .black, width: 3)
@@ -259,8 +263,7 @@ final class NotebookCanvasController: UIViewController, PKCanvasViewDelegate, PK
         scribbleEraser.attach(to: canvas)
         pencilDoubleTap.onDoubleTap = { [weak self] in self?.performPencilDoubleTapUndo() }
         pencilDoubleTap.attach(to: canvas)
-        screenDoubleTap.performUndo = { [weak self] target in self?.performScreenDoubleTapUndo(on: target) }
-        screenDoubleTap.attach(to: canvas)
+        touchUndo.attach(to: canvas)
         canvas.drawingGestureRecognizer.addTarget(self, action: #selector(canvasDrawingGestureChanged(_:)))
 
         webBlocks.translatesAutoresizingMaskIntoConstraints = false
@@ -404,12 +407,6 @@ final class NotebookCanvasController: UIViewController, PKCanvasViewDelegate, PK
         }
         lastDoubleTapUptime = now
         let target = targetOverride ?? roughCanvas ?? canvas
-        target.undoManager?.undo()
-    }
-
-    /// Undo from a finger or Pencil-tip double-tap on the screen (not the Pencil barrel).
-    func performScreenDoubleTapUndo(on target: PKCanvasView) {
-        guard target.undoManager?.canUndo == true else { return }
         target.undoManager?.undo()
     }
 
@@ -1110,6 +1107,15 @@ final class NotebookCanvasController: UIViewController, PKCanvasViewDelegate, PK
         }
     }
 
+    /// UI tests can't address PencilKit's canvas, so give them a see-through spot over the page to press.
+    func addTouchTarget() {
+        let target = UIView(frame: CGRect(x: view.bounds.midX - 200, y: view.bounds.midY - 200, width: 400, height: 400))
+        target.isUserInteractionEnabled = false
+        target.isAccessibilityElement = true
+        target.accessibilityIdentifier = "canvas.touchTarget"
+        view.addSubview(target)
+    }
+
     /// Used by the CI smoke test: known strokes so we can check coordinates survive the round trip. A circle
     /// and a line on page 1, and a zigzag near the top of page 2 to check ink is split between pages.
     func addTestStroke() {
@@ -1291,12 +1297,34 @@ final class NotebookCanvasController: UIViewController, PKCanvasViewDelegate, PK
     func canvasViewDidEndUsingTool(_ canvasView: PKCanvasView) {
         usingCanvasTool = false
         canvasInputEnded()
+        scheduleDeferredCommit()
     }
 
     @objc private func canvasDrawingGestureChanged(_ gesture: UIGestureRecognizer) {
         guard usingCanvasTool, gesture.state == .cancelled || gesture.state == .failed else { return }
         usingCanvasTool = false
         canvasInputEnded()
+        scheduleDeferredCommit()
+    }
+
+    /// Never save mid-stroke: that work ran on the main thread and made the ink stutter.
+    private func scheduleCommit() {
+        commitTask?.cancel()
+        commitTask = Task {
+            try? await Task.sleep(for: Self.saveDelay)
+            guard !Task.isCancelled else { return }
+            if self.usingCanvasTool {
+                self.commitAfterStroke = true
+                return
+            }
+            self.commitNow()
+        }
+    }
+
+    private func scheduleDeferredCommit() {
+        guard commitAfterStroke else { return }
+        commitAfterStroke = false
+        scheduleCommit()
     }
 
     func canvasViewDrawingDidChange(_ canvasView: PKCanvasView) {
@@ -1310,27 +1338,28 @@ final class NotebookCanvasController: UIViewController, PKCanvasViewDelegate, PK
         guard !shapes.isDragging else { return }
         if canvasSettledTask != nil { canvasInputEnded() }
         onSyncState?("unsynced")
-        commitTask?.cancel()
-        commitTask = Task {
-            try? await Task.sleep(for: Self.inkCommitDelay)
-            guard !Task.isCancelled else { return }
-            self.commitNow()
-        }
+        scheduleCommit()
     }
 
     /// Split the canvas back into pages; save and queue an upload for each page whose ink changed.
     private func commitNow() {
         commitTask?.cancel()
         commitTask = nil
+        commitAfterStroke = false
         guard !pages.isEmpty else { return }
         var buckets = Array(repeating: [PKStroke](), count: pages.count)
+        var boxes = Array(repeating: [CGRect](), count: pages.count)
         for stroke in shapes.strokesForSaving(canvas.drawing.strokes) {
-            buckets[NotebookLayout.page(forStrokeAt: stroke.renderBounds.midY, count: pages.count)].append(stroke)
+            // renderBounds is computed on every call; work it out once per stroke.
+            let box = stroke.renderBounds
+            let i = NotebookLayout.page(forStrokeAt: box.midY, count: pages.count)
+            buckets[i].append(stroke)
+            boxes[i].append(box)
         }
         var changed = false
         for (i, page) in pages.enumerated() where !LocalDrawings.isDeleted(page.id) {
             let dy = NotebookLayout.offset(i)
-            let fp = Self.fingerprint(buckets[i], dy: dy)
+            let fp = Self.fingerprint(buckets[i], boxes: boxes[i], dy: dy)
             guard fp != fingerprints[page.id] || unsavedDrawingIds.contains(page.id) else { continue }
             let drawing = PKDrawing(strokes: buckets[i]).transformed(using: CGAffineTransform(translationX: 0, y: -dy))
             drawings[page.id] = drawing
@@ -1354,12 +1383,12 @@ final class NotebookCanvasController: UIViewController, PKCanvasViewDelegate, PK
 
     /// Cheap change detector for a page's strokes. Positions are rounded so moving ink between notebook and
     /// page coordinates doesn't register as an edit.
-    private static func fingerprint(_ strokes: [PKStroke], dy: CGFloat) -> Int {
+    private static func fingerprint(_ strokes: [PKStroke], boxes: [CGRect]? = nil, dy: CGFloat) -> Int {
         var h = Hasher()
         func q(_ v: CGFloat) -> Int { Int((v * 64).rounded()) }
         h.combine(strokes.count)
-        for s in strokes {
-            let b = s.renderBounds
+        for (index, s) in strokes.enumerated() {
+            let b = boxes?[index] ?? s.renderBounds
             h.combine(q(b.minX)); h.combine(q(b.minY - dy)); h.combine(q(b.width)); h.combine(q(b.height))
             h.combine(s.path.count)
             h.combine(s.path.creationDate)
@@ -1509,13 +1538,21 @@ final class NotebookCanvasController: UIViewController, PKCanvasViewDelegate, PK
                     // the PDF can be rendered, so the assistant keeps the previous snapshot.
                     waiting = true
                     if !revision.vectorBackedUp {
-                        try await api.uploadDrawing(pageId: id, data: drawing.dataRepresentation(), strokeCount: drawing.strokes.count,
+                        let data = await Task.detached(priority: .utility) { drawing.dataRepresentation() }.value
+                        try await api.uploadDrawing(pageId: id, data: data, strokeCount: drawing.strokes.count,
                                                     order: ClientSequence.next())
                         PendingUploads.acknowledge(id, revision: revision, vectorOnly: true)
                     }
                 } else {
-                    let png = PageSnapshot.png(drawing: drawing, background: page.background, paper: page.paper, pdf: pdf)
-                    try await api.uploadInk(pageId: id, png: png, drawing: drawing.dataRepresentation(),
+                    // Rendering and PNG-encoding a 2000 x 2828 snapshot took long enough on the main thread to
+                    // freeze the ink for a moment, right as the next word started. Do it in the background.
+                    let background = page.background, paper = page.paper, pdfPage = pdf
+                    let (png, data) = await Task.detached(priority: .utility) {
+                        (PageSnapshot.png(drawing: drawing, background: background, paper: paper, pdf: pdfPage), drawing.dataRepresentation())
+                    }.value
+                    guard !Task.isCancelled, !uploadsPaused else { return }
+                    guard PendingUploads.revision(id) == revision else { continue }
+                    try await api.uploadInk(pageId: id, png: png, drawing: data,
                                             textBoxes: boxes, strokeCount: drawing.strokes.count, order: ClientSequence.next())
                     PendingUploads.acknowledge(id, revision: revision, vectorOnly: false)
                 }
