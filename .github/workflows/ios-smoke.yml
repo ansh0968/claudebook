@@ -11,30 +11,50 @@ on:
   pull_request:
     paths: ["ios/**", ".github/workflows/ios-smoke.yml"]
   workflow_dispatch:
+    inputs:
+      runner:
+        description: "Where to run: auto uses the Mac mini when it is on, otherwise GitHub"
+        type: choice
+        options: [auto, mac, github]
+        default: auto
 
 concurrency:
   group: ios-smoke-${{ github.ref }}
   cancel-in-progress: false
 
+# The tests may run on our own Mac, so they only get a read-only token. Publishing happens on GitHub's side.
 permissions:
-  contents: write
+  contents: read
 
 env:
   SECRET: smoke-test-secret-0123456789
   BASE: http://127.0.0.1:8787
 
 jobs:
+  pick:
+    permissions:
+      actions: write
+    uses: ./.github/workflows/pick-mac.yml
+    with:
+      runner: ${{ inputs.runner || 'auto' }}
+
   smoke:
-    runs-on: macos-15
+    needs: pick
+    if: ${{ !cancelled() }}
+    runs-on: ${{ needs.pick.outputs.runner || 'macos-15' }}
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 22
       - name: Start a throwaway server
         working-directory: server
         run: |
-          brew install typst poppler
+          command -v typst || brew install typst
+          command -v pdftotext || brew install poppler
           npm ci
           npm run build
           CLAUDEBOOK_SECRET=$SECRET DATA_DIR=$RUNNER_TEMP/data nohup node dist/index.js > $RUNNER_TEMP/server.log 2>&1 &
@@ -42,7 +62,7 @@ jobs:
       - name: Build for simulator
         working-directory: ios
         run: |
-          brew install xcodegen
+          command -v xcodegen || brew install xcodegen
           xcodegen generate
           set -o pipefail
           xcodebuild -project ClaudeBook.xcodeproj -scheme ClaudeBook -configuration Debug \
@@ -50,11 +70,13 @@ jobs:
             CODE_SIGNING_ALLOWED=NO build > build.log 2>&1 || { tail -100 build.log; exit 1; }
           grep -E "error:|warning:|BUILD" build.log || true
           test -d build/Build/Products/Debug-iphonesimulator/ClaudeBook.app
+      - name: Pick an iPad simulator
+        run: |
+          UDID=$(scripts/ci-simulator.sh up)
+          echo "UDID=$UDID" >> "$GITHUB_ENV"
       - name: Run on an iPad simulator
         working-directory: ios
         run: |
-          UDID=$(xcrun simctl list devices available -j | jq -r '[.devices[][] | select(.name | test("iPad Pro"))][0].udid')
-          echo "Using $(xcrun simctl list devices | grep $UDID)"
           xcrun simctl boot "$UDID"
           xcrun simctl bootstatus "$UDID" -b
           xcrun simctl install "$UDID" build/Build/Products/Debug-iphonesimulator/ClaudeBook.app
@@ -65,8 +87,8 @@ jobs:
           xcrun simctl io "$UDID" screenshot shots/1-library.png
           xcrun simctl terminate "$UDID" in.clarifiq.claudebook
           # "Claude" makes a two-page worksheet PDF; open it so the app has to render PDF pages.
-          printf '#set page(paper: "a4")\n= Practice sheet\n\n*1.* Solve $x^2 - 5x + 6 = 0$.\n#v(9cm)\n*2.* Sketch $y = sin x$ for $0 <= x <= 2 pi$.\n#pagebreak()\n*3.* Differentiate $f(x) = x^3 e^x$.\n' > /tmp/sheet.typ
-          jq -n --rawfile t /tmp/sheet.typ '{jsonrpc:"2.0",id:2,method:"tools/call",params:{name:"create_pdf",arguments:{title:"Worksheet",typst:$t}}}' \
+          printf '#set page(paper: "a4")\n= Practice sheet\n\n*1.* Solve $x^2 - 5x + 6 = 0$.\n#v(9cm)\n*2.* Sketch $y = sin x$ for $0 <= x <= 2 pi$.\n#pagebreak()\n*3.* Differentiate $f(x) = x^3 e^x$.\n' > "$RUNNER_TEMP/sheet.typ"
+          jq -n --rawfile t "$RUNNER_TEMP/sheet.typ" '{jsonrpc:"2.0",id:2,method:"tools/call",params:{name:"create_pdf",arguments:{title:"Worksheet",typst:$t}}}' \
             | curl -fsS -X POST "$BASE/mcp/$SECRET" -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' -d @- | jq -r '.result.content[0].text'
           api() { curl -fsS -H "Authorization: Bearer $SECRET" "$BASE/api/$1"; }
           mcp() { curl -fsS -X POST "$BASE/mcp/$SECRET" -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' -d "$1" | jq -r '.result.content[0].text // .'; }
@@ -136,7 +158,6 @@ jobs:
         run: |
           cat ClaudeBook/Models.swift ../scripts/test-library-models.swift > "$RUNNER_TEMP/library-model-test.swift"
           swift "$RUNNER_TEMP/library-model-test.swift"
-          UDID=$(xcrun simctl list devices available -j | jq -r '[.devices[][] | select(.name | test("iPad Pro"))][0].udid')
           xcrun simctl terminate "$UDID" in.clarifiq.claudebook || true
           node ../scripts/smoke-fixture.mjs
           export SIMCTL_CHILD_CLAUDEBOOK_SERVER=$BASE SIMCTL_CHILD_CLAUDEBOOK_SECRET=$SECRET
@@ -201,7 +222,6 @@ jobs:
       - name: Drawing acceptance scenes
         working-directory: ios
         run: |
-          UDID=$(xcrun simctl list devices available -j | jq -r '[.devices[][] | select(.name | test("iPad Pro"))][0].udid')
           xcrun simctl terminate "$UDID" in.clarifiq.claudebook || true
           node ../scripts/drawing-fixture.mjs chemistry
           export SIMCTL_CHILD_CLAUDEBOOK_SERVER=$BASE SIMCTL_CHILD_CLAUDEBOOK_SECRET=$SECRET
@@ -215,7 +235,6 @@ jobs:
         run: |
           cat ClaudeBook/Models.swift ../scripts/test-graph-models.swift > "$RUNNER_TEMP/graph-model-test.swift"
           swift "$RUNNER_TEMP/graph-model-test.swift"
-          UDID=$(xcrun simctl list devices available -j | jq -r '[.devices[][] | select(.name | test("iPad Pro"))][0].udid')
           xcrun simctl terminate "$UDID" in.clarifiq.claudebook || true
           node ../scripts/graphs-fixture.mjs
           export SIMCTL_CHILD_CLAUDEBOOK_SERVER=$BASE SIMCTL_CHILD_CLAUDEBOOK_SECRET=$SECRET
@@ -229,7 +248,6 @@ jobs:
         run: |
           cat ClaudeBook/Models.swift ../scripts/test-physics-models.swift > "$RUNNER_TEMP/physics-model-test.swift"
           swift "$RUNNER_TEMP/physics-model-test.swift"
-          UDID=$(xcrun simctl list devices available -j | jq -r '[.devices[][] | select(.name | test("iPad Pro"))][0].udid')
           xcrun simctl terminate "$UDID" in.clarifiq.claudebook || true
           node ../scripts/physics-fixture.mjs
           export SIMCTL_CHILD_CLAUDEBOOK_SERVER=$BASE SIMCTL_CHILD_CLAUDEBOOK_SECRET=$SECRET
@@ -241,7 +259,6 @@ jobs:
       - name: Page type acceptance scenes
         working-directory: ios
         run: |
-          UDID=$(xcrun simctl list devices available -j | jq -r '[.devices[][] | select(.name | test("iPad Pro"))][0].udid')
           export SIMCTL_CHILD_CLAUDEBOOK_SERVER=$BASE SIMCTL_CHILD_CLAUDEBOOK_SECRET=$SECRET SIMCTL_CHILD_CLAUDEBOOK_AUTOOPEN=1
           unset SIMCTL_CHILD_CLAUDEBOOK_TEST_STROKE SIMCTL_CHILD_CLAUDEBOOK_TEST_SCROLL
           for PAPER in cornell hex; do
@@ -254,7 +271,6 @@ jobs:
       - name: Shape snapping scene
         working-directory: ios
         run: |
-          UDID=$(xcrun simctl list devices available -j | jq -r '[.devices[][] | select(.name | test("iPad Pro"))][0].udid')
           xcrun simctl terminate "$UDID" in.clarifiq.claudebook || true
           api() { curl -fsS -H "Authorization: Bearer $SECRET" -H 'Content-Type: application/json' "$BASE/api/$@"; }
           NB=$(api notebooks -X POST -d '{"title":"Shape snapping","pages":1}' | jq -r .id)
@@ -274,11 +290,17 @@ jobs:
           sleep 3
           xcrun simctl io "$UDID" screenshot shots/24-shapes-dark.png
           xcrun simctl ui "$UDID" appearance light
+      - name: Clean up the simulator
+        if: always()
+        run: scripts/ci-simulator.sh down
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: ipad-smoke-screenshots
-          path: ios/shots/*.png
+          path: |
+            ios/shots/*.png
+            ios/shots/*.log
+          if-no-files-found: ignore
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -291,27 +313,41 @@ jobs:
           path: |
             ios/ui-test.log
             ios/TestResults.xcresult
+
+  # Kept off the Mac so nothing running there can write to the repo.
+  publish:
+    needs: smoke
+    if: ${{ !cancelled() && needs.smoke.result != 'skipped' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ci-screenshots
+      - uses: actions/download-artifact@v4
+        id: shots
+        continue-on-error: true
+        with:
+          name: ipad-smoke-screenshots
+          path: ${{ runner.temp }}/shots
       - name: Publish screenshots to ci-screenshots branch
-        if: always()
-        working-directory: ios
+        if: steps.shots.outcome == 'success'
         run: |
-          [ -d shots ] || exit 0
           # Keep each branch/run's evidence without replacing previous smoke results.
-          git fetch origin refs/heads/ci-screenshots:refs/remotes/origin/ci-screenshots
-          git worktree add "$RUNNER_TEMP/smoke-pub" origin/ci-screenshots
-          TARGET="$RUNNER_TEMP/smoke-pub/runs/${GITHUB_REF_NAME//\//-}/$GITHUB_RUN_ID"
+          TARGET="runs/${GITHUB_REF_NAME//\//-}/$GITHUB_RUN_ID"
           mkdir -p "$TARGET"
-          cp shots/*.png "$TARGET/"
-          cp shots/*.log "$TARGET/" 2>/dev/null || true
+          cp "$RUNNER_TEMP"/shots/* "$TARGET/"
           echo "Smoke test for $GITHUB_SHA, run $GITHUB_RUN_ID" > "$TARGET/README.md"
-          cd "$RUNNER_TEMP/smoke-pub"
+          git config user.name claudebook-ci
+          git config user.email ci@users.noreply.github.com
           git add .
-          git -c user.name=claudebook-ci -c user.email=ci@users.noreply.github.com commit -qm "Screenshots for ${GITHUB_SHA::7}"
-          # Other branches may publish while this simulator is running. Rebase
-          # only our new run directory onto the latest screenshots, then retry.
+          git commit -qm "Screenshots for ${GITHUB_SHA::7}"
+          # Other branches may publish at the same time. Rebase only our new run directory
+          # onto the latest screenshots, then retry.
           for attempt in 1 2 3 4 5; do
-            git fetch origin refs/heads/ci-screenshots:refs/remotes/origin/ci-screenshots
-            git -c user.name=claudebook-ci -c user.email=ci@users.noreply.github.com rebase origin/ci-screenshots
+            git fetch origin ci-screenshots
+            git rebase FETCH_HEAD
             if git push origin HEAD:ci-screenshots; then exit 0; fi
             sleep "$attempt"
           done

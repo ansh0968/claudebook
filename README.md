@@ -27,6 +27,7 @@ that you can hide, undo or clear without touching your writing.
 - `server/` Node + TypeScript MCP server. `npm run dev` locally, `npm test` runs an end to end MCP check against a running server.
 - `deploy/` Docker Compose + Caddy for the Oracle server. GitHub Actions deploys on every push to `main`.
 - `ios/` The iPad app. `project.yml` is an XcodeGen spec; GitHub Actions builds an unsigned IPA on a macOS runner.
+- iOS tests run on our own Mac mini (runner label `claudebook-mac`) when it is on, otherwise on GitHub's Macs. `pick-mac.yml` decides. When re-running, use "Re-run all jobs" so it picks again.
 
 ## One time setup
 

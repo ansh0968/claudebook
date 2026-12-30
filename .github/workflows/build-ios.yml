@@ -7,21 +7,42 @@ on:
   pull_request:
     paths: ["ios/**", "server/src/paper-templates.json", ".github/workflows/build-ios.yml"]
   workflow_dispatch:
+    inputs:
+      runner:
+        description: "Where to run: auto uses the Mac mini when it is on, otherwise GitHub"
+        type: choice
+        options: [auto, mac, github]
+        default: auto
 
+# The build may run on our own Mac, so it only gets a read-only token. Releases are published on GitHub's side.
 permissions:
-  contents: write
+  contents: read
 
 jobs:
+  # Release builds from main stay on GitHub's Macs: the Mac mini has a newer Xcode, and building
+  # against a newer iOS SDK can change how the app looks.
+  pick:
+    permissions:
+      actions: write
+    uses: ./.github/workflows/pick-mac.yml
+    with:
+      runner: ${{ github.event_name == 'push' && 'github' || inputs.runner || 'auto' }}
+
   build:
-    runs-on: macos-15
+    needs: pick
+    if: ${{ !cancelled() }}
+    runs-on: ${{ needs.pick.outputs.runner || 'macos-15' }}
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - name: Generate Xcode project
         working-directory: ios
         env:
           HOMEBREW_NO_AUTO_UPDATE: "1"
         run: |
-          brew install xcodegen
+          command -v xcodegen || brew install xcodegen
           xcodegen generate
       - name: Build (unsigned)
         working-directory: ios
@@ -43,13 +64,7 @@ jobs:
       - name: Run unit tests (ClaudeBookTests)
         working-directory: ios
         run: |
-          UDID=$(xcrun simctl list devices available -j | jq -r '[.devices[][] | select(.name | test("iPad Pro"))][0].udid // empty')
-          if [ -z "$UDID" ]; then
-            echo "No available iPad Pro simulator found" >&2
-            xcrun simctl list devices available >&2
-            exit 1
-          fi
-          echo "Using $(xcrun simctl list devices | grep "$UDID")"
+          UDID=$(../scripts/ci-simulator.sh up)
           xcrun simctl boot "$UDID" || true
           xcrun simctl bootstatus "$UDID" -b
           set -o pipefail
@@ -79,6 +94,9 @@ jobs:
               echo '```'
             } >> "$GITHUB_STEP_SUMMARY"
           fi
+      - name: Clean up the simulator
+        if: always()
+        run: scripts/ci-simulator.sh down
       - uses: actions/upload-artifact@v4
         with:
           name: ClaudeBook-ipa
@@ -95,11 +113,23 @@ jobs:
           name: unit-test-log
           path: ios/unit-test.log
           if-no-files-found: ignore
+
+  # Kept off the Mac so nothing running there can write to the repo or its releases.
+  publish:
+    needs: build
+    if: ${{ !cancelled() && needs.build.result == 'success' && (github.event_name == 'workflow_dispatch' || github.event_name == 'push') }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: ClaudeBook-ipa
       # Hand-started builds of other branches get a direct .ipa link for testing on the iPad
       # (Actions artifacts only download as .zip): .../releases/download/test-build/ClaudeBook.ipa
       - name: Publish as the test build
         if: github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main'
-        working-directory: ios
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -112,13 +142,12 @@ jobs:
       #   https://github.com/<repo>/releases/latest/download/source.json
       - name: Publish as the latest release
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-        working-directory: ios
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           VERSION=0.1.$GITHUB_RUN_NUMBER
           BASE=https://github.com/$GITHUB_REPOSITORY/releases/latest/download
-          jq -n --arg v "$VERSION" --arg date "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --argjson size "$(stat -f%z ClaudeBook.ipa)" \
+          jq -n --arg v "$VERSION" --arg date "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --argjson size "$(stat -c%s ClaudeBook.ipa)" \
             --arg url "$BASE/ClaudeBook.ipa" --arg base "$BASE" --arg sha "${GITHUB_SHA::7}" '{
               name: "ClaudeBook", identifier: "in.clarifiq.claudebook.source",
               apps: [{
@@ -129,7 +158,7 @@ jobs:
               }],
               news: []
             }' > source.json
-          cp ClaudeBook/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png icon.png
+          cp ios/ClaudeBook/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png icon.png
           gh release delete latest -y --cleanup-tag 2>/dev/null || true
           gh release create latest ClaudeBook.ipa source.json icon.png --target "$GITHUB_SHA" \
             --title "ClaudeBook $VERSION" --notes "Latest iPad build ($VERSION, ${GITHUB_SHA::7})."
