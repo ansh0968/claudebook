@@ -1,0 +1,28 @@
+name: Retry runs that got no Mac
+
+# GitHub cancels a job after about 15 minutes if it has no free Mac. This puts those runs back
+# in the queue, up to 20 attempts over 2 days. Scheduled workflows only run from main.
+on:
+  schedule:
+    - cron: "7,27,47 * * * *"
+  workflow_dispatch:
+
+concurrency: retry-starved-runs
+
+permissions:
+  contents: read
+  actions: write
+  checks: read
+  pull-requests: read
+
+jobs:
+  retry:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: scripts/retry-starved-runs.sh
+        env:
+          GH_TOKEN: ${{ github.token }}
